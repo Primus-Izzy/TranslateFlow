@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TranslateFlow - Translation Tool</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #333;
+      background-color: #f8f9fa;
+    }
+
+    .container {
+      padding: 16px;
+      max-width: 100%;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 16px;
+      margin: -16px -16px 20px -16px;
+      text-align: center;
+      box-shadow: 0 2px 10px rgba(102, 126, 234, 0.3);
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .header p {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    .tabs {
+      display: flex;
+      background-color: #e8f0fe;
+      border-radius: 8px;
+      margin-bottom: 20px;
+      padding: 4px;
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 8px 4px;
+      text-align: center;
+      background: none;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 500;
+      color: #5f6368;
+      transition: all 0.2s ease;
+      min-width: 70px;
+    }
+
+    .tab.active {
+      background-color: #667eea;
+      color: white;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    }
+
+    .tab:hover:not(.active) {
+      background-color: #f1f3f4;
+      color: #667eea;
+    }
+
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .form-row .form-group {
+      flex: 1;
+      margin-bottom: 0;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 4px;
+      font-weight: 500;
+      color: #3c4043;
+      font-size: 12px;
+    }
+
+    input[type="text"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      font-size: 13px;
+      background-color: white;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    textarea {
+      min-height: 80px;
+      resize: vertical;
+      font-family: inherit;
+    }
+
+    .language-selector {
+      position: relative;
+    }
+
+    .language-selector select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+      background-position: right 8px center;
+      background-repeat: no-repeat;
+      background-size: 16px;
+      padding-right: 32px;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      text-decoration: none;
+      min-height: 36px;
+      width: 100%;
+      margin-bottom: 8px;
+    }
+
+    .btn-primary {
+      background-color: #667eea;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background-color: #5a6fd8;
+      box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+    }
+
+    .btn-secondary {
+      background-color: #f1f3f4;
+      color: #3c4043;
+    }
+
+    .btn-secondary:hover {
+      background-color: #e8eaed;
+    }
+
+    .btn-success {
+      background-color: #34a853;
+      color: white;
+    }
+
+    .btn-success:hover {
+      background-color: #2d7d32;
+    }
+
+    .btn-warning {
+      background-color: #fbbc04;
+      color: #3c4043;
+    }
+
+    .btn-warning:hover {
+      background-color: #f9ab00;
+    }
+
+    .btn-info {
+      background-color: #4285f4;
+      color: white;
+    }
+
+    .btn-info:hover {
+      background-color: #3367d6;
+    }
+
+    .btn:disabled {
+      background-color: #f1f3f4;
+      color: #9aa0a6;
+      cursor: not-allowed;
+    }
+
+    .card {
+      background-color: white;
+      padding: 16px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      margin-bottom: 16px;
+    }
+
+    .card h4 {
+      margin-bottom: 12px;
+      color: #667eea;
+      font-size: 14px;
+    }
+
+    .selection-info {
+      background-color: #e8f0fe;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      color: #667eea;
+      margin-bottom: 16px;
+      border-left: 3px solid #667eea;
+    }
+
+    .output-options {
+      display: flex;
+      gap: 8px;
+      margin: 8px 0;
+      flex-wrap: wrap;
+    }
+
+    .output-option {
+      flex: 1;
+      min-width: 100px;
+    }
+
+    .output-option input[type="radio"] {
+      width: auto;
+      margin-right: 4px;
+    }
+
+    .output-option label {
+      display: flex;
+      align-items: center;
+      font-size: 11px;
+      cursor: pointer;
+      margin: 0;
+      padding: 6px 8px;
+      border: 1px solid #dadce0;
+      border-radius: 4px;
+      background-color: white;
+      transition: all 0.2s ease;
+    }
+
+    .output-option input[type="radio"]:checked + label {
+      background-color: #e8f0fe;
+      border-color: #667eea;
+      color: #667eea;
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 6px 0;
+    }
+
+    .checkbox-item input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+    }
+
+    .checkbox-item label {
+      font-size: 12px;
+      margin: 0;
+      cursor: pointer;
+      color: #333;
+    }
+
+    .language-swap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 8px 0;
+    }
+
+    .swap-btn {
+      background: none;
+      border: none;
+      color: #667eea;
+      cursor: pointer;
+      font-size: 16px;
+      padding: 4px;
+      border-radius: 4px;
+      transition: background-color 0.2s ease;
+    }
+
+    .swap-btn:hover {
+      background-color: #f1f3f4;
+    }
+
+    .translation-result {
+      background-color: #f8f9fa;
+      padding: 12px;
+      border-radius: 6px;
+      margin: 8px 0;
+      border-left: 4px solid #34a853;
+    }
+
+    .translation-result.error {
+      border-left-color: #ea4335;
+      background-color: #fce8e6;
+    }
+
+    .result-header {
+      font-size: 11px;
+      color: #666;
+      margin-bottom: 4px;
+      font-weight: 500;
+    }
+
+    .result-text {
+      font-size: 13px;
+      color: #333;
+      word-wrap: break-word;
+    }
+
+    .language-detection {
+      background-color: #e8f0fe;
+      padding: 10px;
+      border-radius: 6px;
+      margin: 8px 0;
+      font-size: 11px;
+      color: #667eea;
+    }
+
+    .history-item {
+      background-color: white;
+      padding: 10px;
+      border-radius: 6px;
+      margin: 6px 0;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      border-left: 3px solid #667eea;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .history-languages {
+      font-size: 10px;
+      color: #667eea;
+      font-weight: 500;
+    }
+
+    .history-timestamp {
+      font-size: 10px;
+      color: #999;
+    }
+
+    .history-text {
+      font-size: 11px;
+      color: #666;
+      margin: 2px 0;
+    }
+
+    .history-original {
+      background-color: #f8f9fa;
+      padding: 4px 6px;
+      border-radius: 3px;
+      margin: 2px 0;
+    }
+
+    .history-translated {
+      background-color: #e8f5e8;
+      padding: 4px 6px;
+      border-radius: 3px;
+      margin: 2px 0;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 20px;
+      color: #5f6368;
+    }
+
+    .loading::after {
+      content: "";
+      display: inline-block;
+      width: 20px;
+      height: 20px;
+      border: 2px solid #f3f3f3;
+      border-top: 2px solid #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+      margin-left: 10px;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .alert {
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 12px;
+    }
+
+    .alert-success {
+      background-color: #e8f5e8;
+      color: #137333;
+      border: 1px solid #c4e7c4;
+    }
+
+    .alert-error {
+      background-color: #fce8e6;
+      color: #d93025;
+      border: 1px solid #f8bbb6;
+    }
+
+    .alert-info {
+      background-color: #e8f0fe;
+      color: #1a73e8;
+      border: 1px solid #aecbfa;
+    }
+
+    .alert-warning {
+      background-color: #fef7e0;
+      color: #f57c00;
+      border: 1px solid #fbdaaa;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: #5f6368;
+    }
+
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+      opacity: 0.5;
+    }
+
+    .empty-state-text {
+      font-size: 14px;
+      margin-bottom: 8px;
+    }
+
+    .empty-state-subtext {
+      font-size: 12px;
+      opacity: 0.8;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background-color: #e8eaed;
+      border-radius: 3px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: #667eea;
+      transition: width 0.3s ease;
+    }
+
+    @media (max-width: 420px) {
+      .tabs {
+        flex-wrap: wrap;
+      }
+      
+      .tab {
+        flex-basis: 33%;
+        font-size: 10px;
+        padding: 6px 2px;
+      }
+      
+      .form-row {
+        flex-direction: column;
+      }
+      
+      .output-options {
+        flex-direction: column;
+      }
+      
+      .output-option {
+        min-width: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>🌍 TranslateFlow</h1>
+      <p>Seamless Translation for Spreadsheets</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('translate')">Translate</button>
+      <button class="tab" onclick="switchTab('text')">Text Mode</button>
+      <button class="tab" onclick="switchTab('history')">History</button>
+    </div>
+
+    <!-- Translate Tab -->
+    <div id="translate-tab" class="tab-content active">
+      <div id="selection-info" class="selection-info">
+        <div class="loading">Loading selection info...</div>
+      </div>
+
+      <div class="card">
+        <h4>Range Translation</h4>
+        
+        <div class="form-row">
+          <div class="form-group">
+            <label for="source-language">From</label>
+            <div class="language-selector">
+              <select id="source-language">
+                <option value="auto">Auto-detect</option>
+              </select>
+            </div>
+          </div>
+          
+          <div class="language-swap">
+            <button type="button" class="swap-btn" onclick="swapLanguages()" title="Swap languages">
+              ⇄
+            </button>
+          </div>
+          
+          <div class="form-group">
+            <label for="target-language">To</label>
+            <div class="language-selector">
+              <select id="target-language">
+                <option value="en">English</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Output Mode</label>
+          <div class="output-options">
+            <div class="output-option">
+              <input type="radio" id="output-new-column" name="output-mode" value="new_column" checked>
+              <label for="output-new-column">New Column</label>
+            </div>
+            <div class="output-option">
+              <input type="radio" id="output-replace" name="output-mode" value="replace">
+              <label for="output-replace">Replace</label>
+            </div>
+            <div class="output-option">
+              <input type="radio" id="output-new-sheet" name="output-mode" value="new_sheet">
+              <label for="output-new-sheet">New Sheet</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="checkbox-item">
+          <input type="checkbox" id="preserve-formatting" checked>
+          <label for="preserve-formatting">Preserve formatting</label>
+        </div>
+
+        <button class="btn btn-primary" onclick="translateSelection()">
+          <span>🌍</span> Translate Selection
+        </button>
+        
+        <button class="btn btn-secondary" onclick="detectLanguage()">
+          <span>🔍</span> Detect Language
+        </button>
+      </div>
+
+      <div id="translation-progress" style="display: none;">
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+        </div>
+        <div style="font-size: 11px; color: #666; text-align: center;">
+          <span id="progress-text">Preparing translation...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Text Mode Tab -->
+    <div id="text-tab" class="tab-content">
+      <div class="card">
+        <h4>Direct Text Translation</h4>
+        
+        <div class="form-group">
+          <label for="input-text">Text to Translate</label>
+          <textarea id="input-text" placeholder="Enter text to translate..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="text-source-language">From</label>
+            <div class="language-selector">
+              <select id="text-source-language">
+                <option value="auto">Auto-detect</option>
+              </select>
+            </div>
+          </div>
+          
+          <div class="language-swap">
+            <button type="button" class="swap-btn" onclick="swapTextLanguages()" title="Swap languages">
+              ⇄
+            </button>
+          </div>
+          
+          <div class="form-group">
+            <label for="text-target-language">To</label>
+            <div class="language-selector">
+              <select id="text-target-language">
+                <option value="en">English</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn btn-primary" onclick="translateText()">
+          <span>🌍</span> Translate Text
+        </button>
+        
+        <button class="btn btn-secondary" onclick="clearTextTranslation()">
+          <span>🗑️</span> Clear
+        </button>
+
+        <div id="text-translation-result" style="display: none;">
+          <!-- Translation result will be displayed here -->
+        </div>
+
+        <div id="language-detection-result" style="display: none;">
+          <!-- Language detection result will be displayed here -->
+        </div>
+      </div>
+    </div>
+
+    <!-- History Tab -->
+    <div id="history-tab" class="tab-content">
+      <div class="card">
+        <h4>Translation History</h4>
+        <p style="font-size: 12px; color: #666; margin-bottom: 16px;">
+          Recent translations performed in this spreadsheet.
+        </p>
+        
+        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+          <button class="btn btn-secondary" onclick="loadTranslationHistory()" style="width: auto; flex: 1;">
+            <span>🔄</span> Refresh
+          </button>
+          <button class="btn btn-warning" onclick="clearHistory()" style="width: auto; flex: 1;">
+            <span>🗑️</span> Clear History
+          </button>
+        </div>
+        
+        <div id="history-list">
+          <div class="loading">Loading translation history...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let supportedLanguages = {};
+    let currentSelection = null;
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+      
+      document.querySelector(`[onclick="switchTab('${tabName}')"]`).classList.add('active');
+      document.getElementById(`${tabName}-tab`).classList.add('active');
+      
+      if (tabName === 'translate') {
+        loadSelectionInfo();
+      } else if (tabName === 'history') {
+        loadTranslationHistory();
+      }
+    }
+
+    function loadSelectionInfo() {
+      document.getElementById('selection-info').innerHTML = '<div class="loading">Loading selection info...</div>';
+      
+      google.script.run
+        .withSuccessHandler(displaySelectionInfo)
+        .withFailureHandler(handleError)
+        .getCurrentSelection();
+    }
+
+    function displaySelectionInfo(result) {
+      if (!result.success) {
+        document.getElementById('selection-info').innerHTML = '<span style="color: #d93025;">Unable to load selection info</span>';
+        return;
+      }
+
+      currentSelection = result;
+      
+      const infoHtml = `
+        <strong>Current Selection:</strong> ${result.sheetName}!${result.range}<br>
+        <strong>Cells:</strong> ${result.totalCells} total (${result.textCells} with text)<br>
+        ${result.sampleText ? `<strong>Sample:</strong> "${result.sampleText}${result.sampleText.length >= 100 ? '...' : ''}"` : ''}
+      `;
+      
+      document.getElementById('selection-info').innerHTML = infoHtml;
+    }
+
+    function loadSupportedLanguages() {
+      google.script.run
+        .withSuccessHandler(populateLanguageSelectors)
+        .withFailureHandler(handleError)
+        .getSupportedLanguages();
+    }
+
+    function populateLanguageSelectors(result) {
+      if (!result.success) return;
+      
+      supportedLanguages = result.languages;
+      
+      const selectors = [
+        'source-language',
+        'target-language', 
+        'text-source-language',
+        'text-target-language'
+      ];
+      
+      selectors.forEach(selectorId => {
+        const select = document.getElementById(selectorId);
+        if (select) {
+          const currentValue = select.value;
+          select.innerHTML = '';
+          
+          Object.entries(supportedLanguages).forEach(([code, name]) => {
+            const option = document.createElement('option');
+            option.value = code;
+            option.textContent = name;
+            select.appendChild(option);
+          });
+          
+          // Restore previous value or set default
+          if (currentValue && supportedLanguages[currentValue]) {
+            select.value = currentValue;
+          } else {
+            if (selectorId.includes('source')) {
+              select.value = 'auto';
+            } else {
+              select.value = 'en';
+            }
+          }
+        }
+      });
+    }
+
+    function swapLanguages() {
+      const sourceSelect = document.getElementById('source-language');
+      const targetSelect = document.getElementById('target-language');
+      
+      const sourceValue = sourceSelect.value;
+      const targetValue = targetSelect.value;
+      
+      if (sourceValue !== 'auto') {
+        sourceSelect.value = targetValue;
+        targetSelect.value = sourceValue;
+      }
+    }
+
+    function swapTextLanguages() {
+      const sourceSelect = document.getElementById('text-source-language');
+      const targetSelect = document.getElementById('text-target-language');
+      
+      const sourceValue = sourceSelect.value;
+      const targetValue = targetSelect.value;
+      
+      if (sourceValue !== 'auto') {
+        sourceSelect.value = targetValue;
+        targetSelect.value = sourceValue;
+      }
+    }
+
+    function translateSelection() {
+      if (!currentSelection || currentSelection.textCells === 0) {
+        showAlert('Please select a range with text to translate.', 'warning');
+        return;
+      }
+
+      const translationData = {
+        sourceLanguage: document.getElementById('source-language').value,
+        targetLanguage: document.getElementById('target-language').value,
+        sourceRange: currentSelection.range,
+        outputMode: document.querySelector('input[name="output-mode"]:checked').value,
+        preserveFormatting: document.getElementById('preserve-formatting').checked,
+        sheetName: currentSelection.sheetName
+      };
+
+      if (translationData.sourceLanguage === translationData.targetLanguage && translationData.sourceLanguage !== 'auto') {
+        showAlert('Source and target languages cannot be the same.', 'warning');
+        return;
+      }
+
+      const btn = event.target;
+      const originalText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>🔄</span> Translating...';
+      
+      // Show progress
+      document.getElementById('translation-progress').style.display = 'block';
+      updateProgress(0, 'Starting translation...');
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          updateProgress(100, 'Translation complete!');
+          
+          if (result.success) {
+            showAlert(`Translation completed! ${result.translatedCount} cells translated.`, 'success');
+            loadSelectionInfo(); // Refresh selection info
+          } else {
+            showAlert(result.message, 'error');
+          }
+          
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+          
+          setTimeout(() => {
+            document.getElementById('translation-progress').style.display = 'none';
+          }, 2000);
+        })
+        .withFailureHandler(function(error) {
+          handleError(error);
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+          document.getElementById('translation-progress').style.display = 'none';
+        })
+        .translateRange(translationData);
+    }
+
+    function translateText() {
+      const inputText = document.getElementById('input-text').value.trim();
+      
+      if (!inputText) {
+        showAlert('Please enter text to translate.', 'warning');
+        return;
+      }
+
+      const sourceLanguage = document.getElementById('text-source-language').value;
+      const targetLanguage = document.getElementById('text-target-language').value;
+
+      if (sourceLanguage === targetLanguage && sourceLanguage !== 'auto') {
+        showAlert('Source and target languages cannot be the same.', 'warning');
+        return;
+      }
+
+      const btn = event.target;
+      const originalText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>🔄</span> Translating...';
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          displayTextTranslationResult(result);
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+        })
+        .withFailureHandler(function(error) {
+          handleError(error);
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+        })
+        .translateText(inputText, sourceLanguage, targetLanguage);
+    }
+
+    function displayTextTranslationResult(result) {
+      const resultDiv = document.getElementById('text-translation-result');
+      
+      if (!result.success) {
+        resultDiv.innerHTML = `<div class="translation-result error">
+          <div class="result-header">Translation Error</div>
+          <div class="result-text">${result.message}</div>
+        </div>`;
+        resultDiv.style.display = 'block';
+        return;
+      }
+
+      const sourceLangName = supportedLanguages[result.sourceLanguage] || result.sourceLanguage.toUpperCase();
+      const targetLangName = supportedLanguages[result.targetLanguage] || result.targetLanguage.toUpperCase();
+
+      let resultHtml = `
+        <div class="translation-result">
+          <div class="result-header">${sourceLangName} → ${targetLangName}</div>
+          <div class="result-text">${escapeHtml(result.translatedText)}</div>
+        </div>
+      `;
+
+      if (result.skipped) {
+        resultHtml = `
+          <div class="translation-result">
+            <div class="result-header">No translation needed</div>
+            <div class="result-text">Source and target languages are the same.</div>
+          </div>
+        `;
+      }
+
+      resultDiv.innerHTML = resultHtml;
+      resultDiv.style.display = 'block';
+    }
+
+    function detectLanguage() {
+      if (!currentSelection || currentSelection.textCells === 0) {
+        showAlert('Please select a range with text to analyze.', 'warning');
+        return;
+      }
+
+      const btn = event.target;
+      const originalText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>🔍</span> Detecting...';
+
+      google.script.run
+        .withSuccessHandler(function() {
+          showAlert('Language detection completed! Check the alert for results.', 'info');
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+        })
+        .withFailureHandler(function(error) {
+          handleError(error);
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+        })
+        .autoDetectLanguage();
+    }
+
+    function clearTextTranslation() {
+      document.getElementById('input-text').value = '';
+      document.getElementById('text-translation-result').style.display = 'none';
+      document.getElementById('language-detection-result').style.display = 'none';
+    }
+
+    function loadTranslationHistory() {
+      document.getElementById('history-list').innerHTML = '<div class="loading">Loading translation history...</div>';
+      
+      google.script.run
+        .withSuccessHandler(displayTranslationHistory)
+        .withFailureHandler(handleError)
+        .getTranslationHistory(20);
+    }
+
+    function displayTranslationHistory(result) {
+      if (!result.success) {
+        document.getElementById('history-list').innerHTML = '<div class="empty-state-text">Failed to load translation history</div>';
+        return;
+      }
+
+      if (result.history.length === 0) {
+        document.getElementById('history-list').innerHTML = `
+          <div class="empty-state">
+            <div class="empty-state-icon">📚</div>
+            <div class="empty-state-text">No Translation History</div>
+            <div class="empty-state-subtext">Your translation history will appear here</div>
+          </div>
+        `;
+        return;
+      }
+
+      let historyHtml = '';
+      result.history.forEach(entry => {
+        const timestamp = new Date(entry.timestamp).toLocaleString();
+        const sourceLang = supportedLanguages[entry.sourcelanguage] || entry.sourcelanguage.toUpperCase();
+        const targetLang = supportedLanguages[entry.targetlanguage] || entry.targetlanguage.toUpperCase();
+        
+        historyHtml += `
+          <div class="history-item">
+            <div class="history-header">
+              <div class="history-languages">${sourceLang} → ${targetLang}</div>
+              <div class="history-timestamp">${timestamp}</div>
+            </div>
+            <div class="history-original">${escapeHtml(entry.originaltext.substring(0, 100))}${entry.originaltext.length > 100 ? '...' : ''}</div>
+            <div class="history-translated">${escapeHtml(entry.translatedtext.substring(0, 100))}${entry.translatedtext.length > 100 ? '...' : ''}</div>
+          </div>
+        `;
+      });
+
+      document.getElementById('history-list').innerHTML = historyHtml;
+    }
+
+    function clearHistory() {
+      if (!confirm('Are you sure you want to clear all translation history? This action cannot be undone.')) {
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(function() {
+          showAlert('Translation history cleared successfully.', 'success');
+          loadTranslationHistory();
+        })
+        .withFailureHandler(handleError)
+        .clearTranslationHistory();
+    }
+
+    function updateProgress(percentage, text) {
+      document.getElementById('progress-fill').style.width = percentage + '%';
+      document.getElementById('progress-text').textContent = text;
+    }
+
+    // Utility functions
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function showAlert(message, type) {
+      const alertDiv = document.createElement('div');
+      alertDiv.className = `alert alert-${type}`;
+      alertDiv.textContent = message;
+      
+      const container = document.querySelector('.container');
+      container.insertBefore(alertDiv, container.firstChild.nextSibling);
+      
+      setTimeout(() => {
+        if (alertDiv.parentNode) {
+          alertDiv.parentNode.removeChild(alertDiv);
+        }
+      }, 5000);
+    }
+
+    function handleError(error) {
+      console.error('Error:', error);
+      showAlert('An error occurred: ' + error.toString(), 'error');
+    }
+
+    // Initialize the interface when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+      loadSupportedLanguages();
+      loadSelectionInfo();
+    });
+  </script>
+</body>
+</html>
