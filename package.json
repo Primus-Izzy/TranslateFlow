@@ -1,0 +1,35 @@
+{
+  "name": "translateflow",
+  "displayName": "TranslateFlow",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Translate selected cells into 133 languages, into new columns, a new sheet or in place. Formulas, numbers and dates stay untouched; a glossary protects brand names.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://primus-izzy.github.io/TranslateFlow/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Primus-Izzy/TranslateFlow.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Primus-Izzy/TranslateFlow/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "check": "node tools/check-addon.mjs src",
+    "test": "node --test \"test/*.test.mjs\"",
+    "test:ui": "node --test \"test-ui/*.test.mjs\"",
+    "deploy": "node tools/deploy.mjs"
+  },
+  "devDependencies": {
+    "@google/clasp": "^3.4.1",
+    "@types/google-apps-script": "^2.0.18",
+    "acorn": "^8.19.0",
+    "acorn-walk": "^8.3.5",
+    "globals": "^15.15.0",
+    "playwright": "^1.63.0",
+    "typescript": "^5.9.3"
+  }
+}

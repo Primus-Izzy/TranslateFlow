@@ -1,79 +1,107 @@
 # TranslateFlow
 
+**Translate cells in Google Sheets with Google Translate: into new columns, a new sheet or in place, without touching formulas, numbers or dates.**
+
 **Author:** [Isreal Oyarinde](https://github.com/Primus-Izzy)
+Repository: <https://github.com/Primus-Izzy/TranslateFlow> · Website: <https://primus-izzy.github.io/TranslateFlow/>
 
-## 1. Summary
+## Features
 
-TranslateFlow is a Google Sheets add-on that enables seamless translation of text within your spreadsheets. Leveraging Google Translate's capabilities, it allows users to translate individual cells, ranges, or entire sheets into various languages. This tool is invaluable for international teams, multilingual data management, and anyone needing quick and accurate translations directly within their Google Sheets workflow.
+- **Translate a selection** into any of 133 languages, from a language you choose or with Google's automatic language detection.
+- **Three places for the translations**:
+  - *new columns*: columns are inserted right of the selection, so existing data moves over instead of being overwritten; each new column gets a note saying which column and language it holds;
+  - *a new sheet* such as "Products (ES)", with the translations at the same cell addresses (an existing sheet is never replaced);
+  - *in place*, after a warning, replacing the original text.
+- **Only text is translated**: formulas, numbers, dates, TRUE/FALSE, email addresses, links and codes without letters are left alone (and copied unchanged to new columns or sheets). In a new sheet, formulas are copied as formulas, so they work on the translated cells.
+- **Formatting and column widths** can be copied to new columns and sheets.
+- **Large selections** are translated in batches with a real progress bar and a Stop button; finished cells are written as it goes, so nothing is lost when you stop or when Google's daily limit is reached.
+- **Glossary**: brand and product names (up to 200 terms) that must never be translated; they come back exactly as written in the cell.
+- **Translation memory**: every translation is remembered per language pair, so the same text is not sent to Google again (and repeated texts in one range are translated once). When Google asks to slow down, TranslateFlow waits and continues.
+- **Detect language** of the selected cells with Google Sheets' `DETECTLANGUAGE` function (up to 200 cells), from the sidebar or the menu.
+- **Text tab** to translate text you type or paste, without changing the sheet.
+- **Quick Translate** from the menu: type a language name or code and the selection is translated.
+- **`=TRANSLATE_SHEET(text_or_range, target, [source])`** formula for cells and ranges.
+- **History** of translations (time, languages, number of cells and characters, where) in a hidden sheet, and **Settings** for default languages, where translations go, formatting and history.
+- **Swap languages** buttons, the languages you used last are remembered, and a **Help** dialog.
 
-## 2. Core Features
+## Install
 
-*   **In-Sheet Translation:**
-    *   Translate text in selected cells or ranges directly within your Google Sheet.
-    *   Option to translate in place or output translations to a new column/sheet.
-*   **Language Detection:**
-    *   Automatically detect the source language of the text.
-    *   Allow users to manually specify source and target languages.
-*   **Do-Not-Translate Glossary:**
-    *   List the terms that must survive translation unchanged — brand names, product names, codes.
-    *   Each occurrence is replaced with a placeholder token before the text reaches Google Translate and restored afterwards, so the translator never sees the term.
-    *   Matching is case-insensitive and respects word boundaries; longer terms win over shorter ones, so "Acme Cloud" is protected as a unit rather than as "Acme" plus a translated "Cloud".
-    *   Best-effort by nature: if a token does not survive the round trip, the run reports how many cells came back without every protected term intact rather than pretending the protection held. A cell that already contains text shaped like a protection marker is translated without glossary protection and counted separately.
-    *   Holds up to 200 terms, stored per document.
-*   **Translation Memory:**
-    *   Every translated string is remembered per language pair in a hidden `TranslateFlow Memory` sheet, so a string that repeats across a sheet or across runs is not sent to Google Translate again.
-    *   The run reports how many cells came from memory. The memory can be inspected, refreshed or cleared from the Glossary tab, and is capped at 5,000 entries with the oldest dropped first.
-*   **Batch Translation:**
-    *   Translate large volumes of text efficiently. Cells are joined with a delimiter so one API call covers up to 40 cells, and a run is capped at 2,000 cells with text to stay inside the Google Translate quota and the six-minute script limit.
-*   **Language Coverage:**
-    *   Around 90 languages, including Yoruba, Igbo, Hausa, Swahili, Amharic, Somali, Zulu, Xhosa, Shona and Chichewa alongside the major European and Asian languages.
-*   **Custom Function:**
-    *   Provides a custom Google Sheets function (e.g., `=TRANSLATE_SHEET(A1, "es")`) for on-demand cell-level translation.
+**Google Workspace Marketplace:** coming soon.
 
-## 3. Technical Stack
+### Try it from source
 
-*   **Backend:** Google Apps Script, leveraging the built-in `LanguageApp.translate()` service.
-*   **Frontend:** A sidebar built with HTML Service for configuring translation options (source/target languages, output location).
-*   **Data Storage:** Everything stays inside the user's own spreadsheet. Translation history and the translation memory live in hidden sheets of the active spreadsheet; the glossary and preferences live in that document's properties. Nothing is sent anywhere except to Google's own translation service.
+**(a) Without any tools**
 
-## 4. Implementation Roadmap
+1. Create a new Google Sheets spreadsheet.
+2. Open **Extensions > Apps Script**.
+3. In **Project Settings** (gear icon), tick **Show "appsscript.json" manifest file in editor**.
+4. For every file in [`src/`](src/), create a file with the same name in the editor and paste its contents:
+   - script files (**+ > Script**, enter the name without `.gs`): `Code`, `Translate`, `Languages`;
+   - HTML files (**+ > HTML**, enter the name without `.html`): `Sidebar`, `Settings`, `Help`;
+   - `appsscript.json`: replace the existing content.
+5. Save, then reload the spreadsheet. The menu appears under **Extensions** (as **TranslateFlow** once installed as an add-on; a script added this way may show it under the project's name).
+6. The first time you use a menu item, Google asks you to authorize the script.
 
-### Phase 1: Basic Cell/Range Translation (MVP)
-*   Implement the core functionality of translating text in selected cells or ranges.
-*   Create a simple sidebar UI for selecting source/target languages and initiating translation.
+**(b) With [clasp](https://github.com/google/clasp)** (Node.js 20 or later)
 
-### Phase 2: Custom Function & Batch Translation
-*   Add a custom Google Sheets function for direct cell translation.
-*   Optimize for batch translation of larger datasets.
+1. Turn on the Apps Script API at <https://script.google.com/home/usersettings>.
+2. In this folder run:
+   ```bash
+   npm install
+   npm run deploy -- login
+   npm run deploy -- setup
+   npm run deploy -- push
+   ```
+3. Open the project (`npm run deploy -- open`, or <https://script.google.com>) and choose **Deploy > Test deployments > Install**, then open a spreadsheet and use **Extensions > TranslateFlow**.
 
-### Phase 3: Language Detection & Glossary
-*   Enhance automatic language detection.
-*   Explore a simple glossary feature for consistent translation of key terms.
+## Usage
 
-### Phase 4: Integration with Google Docs/Slides
-*   Explore features to translate content in linked Google Docs or Slides directly from the sheet.
+1. Select the cells to translate and choose **Extensions > TranslateFlow > Open TranslateFlow**. The sidebar shows how many of the selected cells hold text. If you select other cells, click **Refresh** (or click into the sidebar).
+2. Pick **From** (or *Auto-detect*) and **To**, and where the translations go: **new columns**, **a new sheet** or **in place**. Tick **Copy cell formatting and column widths** to keep the look of the original cells.
+3. Click **Translate selection**. Large selections (up to 2,000 cells with text per run) show a progress bar; **Stop** keeps what is already translated. For *in place*, confirm the warning first.
+4. **Detect language** (in the sidebar, or **Extensions > TranslateFlow > Detect Language of Selection**) lists the languages of the selected cells.
+5. The **Text Mode** tab translates text you type; the result can be copied from the box. In the **Glossary** tab, add the terms that must stay unchanged (for example your brand name) and switch the glossary and the translation memory on or off; **Clear Memory** forgets remembered translations.
+6. **Quick Translate Selection** (menu) asks for a language (for example `Spanish` or `es`) and translates the selection with the output option from Settings.
+7. In a cell, `=TRANSLATE_SHEET(A2, "es")` or `=TRANSLATE_SHEET(A2:A20, "fr", "en")` returns translations as a formula.
+8. The **History** tab lists recent translations; **Open history sheet** shows the full list and **Clear history** empties it. **Extensions > TranslateFlow > Settings** sets the default languages, where translations go, formatting and history for the spreadsheet.
 
-## 5. Market and Competition
+## Permissions
 
-*   **Target Audience:** International businesses, data analysts working with multilingual data, educators, and anyone needing quick translations.
-*   **Key Competitors:** Google Sheets has a built-in `GOOGLETRANSLATE` function, but TranslateFlow aims to provide a more integrated and user-friendly experience with batch processing and UI controls. Some third-party translation add-ons exist.
-*   **Competitive Advantage:**
-    *   **Simplicity:** Easy to use, with a simple and intuitive interface.
-    *   **Efficiency:** Streamlines the translation workflow within Google Sheets.
-    *   **Cost-Effective:** A free solution leveraging Google's translation services.
+| Scope | Why |
+|---|---|
+| `https://www.googleapis.com/auth/script.container.ui` | Show the TranslateFlow menu, sidebar, dialogs and messages inside Google Sheets. |
+| `https://www.googleapis.com/auth/spreadsheets.currentonly` | Read the selected cells and write the translations, the translated sheet and the history in the spreadsheet where you use the add-on. No other files. |
 
-## 6. Go-To-Market Strategy
+Translation uses Apps Script's built-in Google Translate service (`LanguageApp`), which needs no extra permission. TranslateFlow does not request your email address or any Drive, Gmail or external-request scope.
 
-*   **Positioning:** "Break language barriers in your spreadsheets."
-*   **Distribution:** Publish on the Google Workspace Marketplace.
-*   **Content:** Create tutorials on managing multilingual data and how TranslateFlow can facilitate international collaboration.
+## Privacy
 
-## 7. Technical Feasibility and Quotas
+TranslateFlow works only with the spreadsheet you use it in. The text you translate is sent to Google Translate, a Google service, through Apps Script (and, for language detection, Google Sheets' `DETECTLANGUAGE` function); it is not sent anywhere else. Settings and the glossary are stored in the spreadsheet's document properties and the languages you used last in your own user properties. The history (time, languages, number of cells and characters, where the text came from and went; not the texts and not your email address) is kept in a hidden "TranslateFlow History" sheet. The translation memory keeps each translated text and its translation in a hidden "TranslateFlow Memory" sheet (up to 5,000 entries): anyone who can edit the spreadsheet can unhide it, so switch the memory off or clear it for sensitive data. The sidebar loads no third-party resources.
 
-*   The application is technically feasible using Google Apps Script.
-*   **Quotas to consider:**
-    *   **`LanguageApp.translate()` quotas:** Google Apps Script's `LanguageApp` has daily translation character limits. For very high-volume translation, users might hit these limits.
-    *   **Script runtime:** Translating extremely large datasets could be slow.
-*   **Important Considerations:**
-    *   Translation quality is dependent on Google Translate's capabilities.
-    *   The add-on should provide clear feedback to the user regarding translation progress and any quota limitations.
+## Development
+
+```bash
+npm install
+npm test          # static checks, runtime smoke tests and unit tests (node:test)
+npm run test:ui   # renders the sidebar and dialogs in headless Chromium and clicks through them
+npm run check     # readable static-check report
+```
+
+`npm run test:ui` needs Chromium for Playwright: `npx playwright install chromium`.
+
+Layout:
+
+- `src/` - the add-on: `Code.gs` (menu, dialogs, glossary, translation memory, settings, selection info, text translation, detection, history, the custom function), `Translate.gs` (the batch translation engine), `Languages.gs` (language list and codes), the HTML files (`Sidebar`, `Settings`, `Help`) and `appsscript.json`.
+- `test/` - static, smoke and unit tests (`translateflow.test.mjs`), run against an in-memory Apps Script mock with a fake translator.
+- `test-ui/` - browser tests, including selection, new columns, in place, Stop, Text, History and Settings flows (`translateflow-flows.test.mjs`).
+- `tools/` - the Apps Script mock (`gas-mock`), the static checker, the browser harness and the clasp deploy helper.
+
+See [TESTING.md](TESTING.md) for the test report and [CHANGELOG.md](CHANGELOG.md) for changes.
+
+## Contributing
+
+Issues and pull requests are welcome on GitHub: <https://github.com/Primus-Izzy/TranslateFlow/issues>. Please run `npm test` and `npm run test:ui` before opening a pull request.
+
+## License
+
+MIT - see [LICENSE](LICENSE).

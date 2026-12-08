@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs><linearGradient id="gTranslateFlow" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="hsl(225 68% 50%)"/><stop offset="1" stop-color="hsl(253 72% 38%)"/>
+  </linearGradient></defs>
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#gTranslateFlow)"/>
+  <g transform="translate(28 28) scale(3)" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 5.5h9"/><path d="M8 3.5v2"/><path d="M10.5 5.5c-.8 4-3 7-6.5 9"/><path d="M6 9.5c1.2 2.2 3.2 3.8 6 4.8"/><path d="M13 21l4-10 4 10"/><path d="M14.5 17.5h5"/></g>
+</svg>

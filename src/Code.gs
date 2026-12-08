@@ -4,146 +4,93 @@
  * Author: Isreal Oyarinde
  */
 
-const SETTINGS_SHEET_NAME = 'TranslateFlow Settings';
-const HISTORY_SHEET_NAME = 'Translation History';
+const TRANSLATEFLOW_VERSION = '1.1.0';
+const HISTORY_SHEET_NAME = 'TranslateFlow History';
+const HISTORY_HEADERS = ['Time', 'Type', 'From language', 'To language', 'Cells translated', 'Characters sent', 'Source', 'Output', 'Notes'];
+const MAX_TEXT_LENGTH = 20000;
+const DETECT_SAMPLE_SIZE = 200;
 
 function onInstall(e) {
   onOpen(e);
 }
 
-function onOpen() {
+/**
+ * Builds the add-on menu. It does nothing else, so it also works before the add-on has been
+ * authorized in this spreadsheet (AuthMode.NONE).
+ * @param {GoogleAppsScript.Events.SheetsOnOpen} e
+ */
+function onOpen(e) {
   const ui = SpreadsheetApp.getUi();
   ui.createAddonMenu()
     .addItem('Open TranslateFlow', 'openSidebar')
     .addSeparator()
-    .addItem('Initialize TranslateFlow', 'initializeTranslateFlow')
     .addItem('Quick Translate Selection', 'quickTranslateSelection')
-    .addItem('Guess Language (keyword check)', 'autoDetectLanguage')
+    .addItem('Detect Language of Selection', 'autoDetectLanguage')
     .addSeparator()
     .addItem('Translation History', 'viewTranslationHistory')
     .addItem('Settings', 'openSettings')
+    .addItem('Help', 'openHelp')
     .addToUi();
 }
 
 function openSidebar() {
   const html = HtmlService.createHtmlOutputFromFile('Sidebar')
-    .setTitle('TranslateFlow - Translation Tool')
-    .setWidth(450);
+    .setTitle('TranslateFlow - Translation Tool');
   SpreadsheetApp.getUi().showSidebar(html);
 }
 
 function openSettings() {
   const html = HtmlService.createHtmlOutputFromFile('Settings')
-    .setTitle('TranslateFlow Settings')
-    .setWidth(400);
+    .setTitle('TranslateFlow Settings');
   SpreadsheetApp.getUi().showSidebar(html);
 }
 
-function initializeTranslateFlow() {
-  try {
-    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-    
-    // Create Settings Sheet (hidden)
-    const settingsSheet = getOrCreateSheet(SETTINGS_SHEET_NAME);
-    if (settingsSheet.getLastRow() <= 1) {
-      const settingsHeaders = ['Setting', 'Value', 'Description'];
-      settingsSheet.getRange(1, 1, 1, settingsHeaders.length).setValues([settingsHeaders]);
-      settingsSheet.getRange(1, 1, 1, settingsHeaders.length).setFontWeight('bold');
-      settingsSheet.getRange(1, 1, 1, settingsHeaders.length).setBackground('#4285f4');
-      settingsSheet.getRange(1, 1, 1, settingsHeaders.length).setFontColor('white');
-      settingsSheet.setFrozenRows(1);
-      
-      // Default settings
-      const defaultSettings = [
-        ['default_source_language', 'auto', 'Default source language for translations'],
-        ['default_target_language', 'en', 'Default target language for translations'],
-        ['output_mode', 'new_column', 'Where to place translations (new_column, replace, new_sheet)'],
-        ['preserve_formatting', 'true', 'Preserve cell formatting when translating'],
-        ['batch_size', '100', 'Number of cells to translate in each batch'],
-        ['enable_history', 'true', 'Save translation history']
-      ];
-      
-      settingsSheet.getRange(2, 1, defaultSettings.length, 3).setValues(defaultSettings);
-      settingsSheet.hideSheet();
-    }
-    
-    // Create History Sheet (hidden)
-    const historySheet = getOrCreateSheet(HISTORY_SHEET_NAME);
-    if (historySheet.getLastRow() <= 1) {
-      const historyHeaders = [
-        'Timestamp', 'Source Language', 'Target Language', 'Original Text', 
-        'Translated Text', 'Source Range', 'Target Range', 'User', 'Confidence'
-      ];
-      
-      historySheet.getRange(1, 1, 1, historyHeaders.length).setValues([historyHeaders]);
-      historySheet.getRange(1, 1, 1, historyHeaders.length).setFontWeight('bold');
-      historySheet.getRange(1, 1, 1, historyHeaders.length).setBackground('#34a853');
-      historySheet.getRange(1, 1, 1, historyHeaders.length).setFontColor('white');
-      historySheet.setFrozenRows(1);
-      historySheet.hideSheet();
-    }
-    
-    initializeSettings();
-    
-    SpreadsheetApp.getUi().alert('Success', 'TranslateFlow initialized successfully! You can now translate text in your spreadsheets.', SpreadsheetApp.getUi().ButtonSet.OK);
-    
-  } catch (error) {
-    console.error('Error initializing TranslateFlow:', error);
-    SpreadsheetApp.getUi().alert('Error', 'Failed to initialize TranslateFlow: ' + error.message, SpreadsheetApp.getUi().ButtonSet.OK);
-  }
+function openHelp() {
+  const template = HtmlService.createTemplateFromFile('Help');
+  template.version = TRANSLATEFLOW_VERSION;
+  SpreadsheetApp.getUi().showModalDialog(template.evaluate().setWidth(600).setHeight(560), 'TranslateFlow Help');
 }
 
+/**
+ * Menu: translates the selection into a language typed by the user, using the output option
+ * from Settings.
+ */
 function quickTranslateSelection() {
+  const ui = SpreadsheetApp.getUi();
   try {
-    const sheet = SpreadsheetApp.getActiveSheet();
-    const range = sheet.getActiveRange();
-    
-    if (!range || range.getNumRows() === 0 || range.getNumColumns() === 0) {
-      SpreadsheetApp.getUi().alert('Error', 'Please select a range to translate.', SpreadsheetApp.getUi().ButtonSet.OK);
+    const settings = getSettings();
+    const selection = getCurrentSelection();
+    if (!selection.success || !selection.textCells) {
+      ui.alert('Quick Translate', 'The selected cells (' + (selection.range || 'none') + ') have no text to translate. Numbers, dates, formulas, email addresses and links are not translated.', ui.ButtonSet.OK);
       return;
     }
-    
-    const ui = SpreadsheetApp.getUi();
-    const targetLangResponse = ui.prompt('Quick Translate', 
-      'Enter target language code (e.g., es, fr, de, ja):', 
+    const preferred = normalizeLanguage_(PropertiesService.getUserProperties().getProperty('TF_LAST_TARGET'), false) || settings.defaultTargetLanguage;
+    const response = ui.prompt('Quick Translate',
+      'Translate ' + plural_(selection.textCells, 'text cell') + ' in ' + selection.sheetName + '!' + selection.range + ' ' + OUTPUT_MODES[settings.outputMode] + '.\n\n' +
+      'Type the language to translate into (a name such as Spanish or a code such as es). Leave it empty for ' + languageName_(preferred) + '.',
       ui.ButtonSet.OK_CANCEL);
-    
-    if (targetLangResponse.getSelectedButton() === ui.Button.OK) {
-      const targetLanguage = targetLangResponse.getResponseText().trim().toLowerCase();
-      
-      if (!targetLanguage) {
-        ui.alert('Error', 'Please enter a valid language code.', ui.ButtonSet.OK);
-        return;
-      }
-      
-      const translationData = {
-        sourceLanguage: 'auto',
-        targetLanguage: targetLanguage,
-        sourceRange: range.getA1Notation(),
-        outputMode: 'new_column',
-        preserveFormatting: true,
-        sheetName: sheet.getName()
-      };
-      
-      const result = translateRange(translationData);
-      
-      if (result.success) {
-        ui.alert('Success', `Translation completed! ${result.translatedCount} cells translated.`, ui.ButtonSet.OK);
-      } else {
-        ui.alert('Error', result.message, ui.ButtonSet.OK);
-      }
+    if (response.getSelectedButton() !== ui.Button.OK) return;
+    const typed = response.getResponseText().trim();
+    const target = normalizeLanguage_(typed || preferred, false);
+    if (!target) {
+      ui.alert('Quick Translate', 'TranslateFlow does not know the language "' + truncate_(typed, 40) + '". Type a name such as Spanish or a code such as es.', ui.ButtonSet.OK);
+      return;
     }
-    
+    const sheet = SpreadsheetApp.getActiveSheet();
+    const job = createJob_(sheet, sheet.getActiveRange(), { targetLanguage: target }, 'Quick translate');
+    const result = runJobToEnd_(job, MENU_TIME_MS);
+    const message = result.done ? result.message : 'Translated ' + result.translatedCount + ' of ' + result.totalCells +
+      ' cells before the time limit of a single menu run. Select the remaining cells and run it again, or use Extensions > TranslateFlow > Open TranslateFlow, which keeps going until everything is translated.';
+    ui.alert('Quick Translate', message, ui.ButtonSet.OK);
   } catch (error) {
-    console.error('Error in quick translate:', error);
-    SpreadsheetApp.getUi().alert('Error', 'Translation failed: ' + error.message, SpreadsheetApp.getUi().ButtonSet.OK);
+    ui.alert('Quick Translate', errorMessage_(error), ui.ButtonSet.OK);
   }
 }
 
 /**
- * Hard cap on how many non-empty cells one run will translate. LanguageApp is
- * quota-limited and Apps Script stops at six minutes, so a large selection is
- * refused up front with a clear message rather than half-translated.
+ * Hard cap on how many cells with text one run will translate. LanguageApp is
+ * quota-limited, so a large selection is refused up front with a clear message
+ * rather than half-translated.
  */
 const TF_MAX_CELLS = 2000;
 
@@ -198,47 +145,66 @@ function buildTranslationChunks_(texts) {
  * Translates an array of strings using as few LanguageApp calls as possible.
  * A chunk whose result does not split back into the same number of parts is
  * retried cell by cell, so a mangled delimiter never misaligns the output.
- * Returns an array the same length as `texts`; a null entry means that cell failed.
+ * Returns {results, stopped, stopError, failedError}. `results` has the same
+ * length as `texts`: a translation, null when that text failed, or undefined
+ * when it was not reached because `deadline` (ms) passed or Google's limits
+ * stopped the run (`stopped` is then 'rate', 'daily' or 'language').
  */
-function translateTexts_(texts, sourceLanguage, targetLanguage) {
-  const results = new Array(texts.length).fill(null);
+function translateTexts_(texts, sourceLanguage, targetLanguage, deadline) {
+  const outcome = { results: new Array(texts.length), stopped: '', stopError: '', failedError: '' };
   const chunks = buildTranslationChunks_(texts);
 
-  chunks.forEach(chunk => {
+  for (let c = 0; c < chunks.length; c++) {
+    if (c > 0 && deadline && Date.now() > deadline) break;
+    const chunk = chunks[c];
     let resolved = false;
 
     if (chunk.length > 1) {
       try {
         const joined = chunk.map(index => texts[index]).join(TF_DELIMITER);
-        const translated = LanguageApp.translate(joined, sourceLanguage, targetLanguage);
+        const translated = translateWithRetry_(joined, sourceLanguage, targetLanguage);
         const parts = translated.split(TF_DELIMITER_PATTERN);
 
         if (parts.length === chunk.length) {
           chunk.forEach((index, position) => {
-            results[index] = parts[position].trim();
+            outcome.results[index] = withSpacesOf_(texts[index], parts[position]);
           });
           resolved = true;
         } else {
           console.warn(`Batch split returned ${parts.length} parts for ${chunk.length} cells; falling back to per-cell translation.`);
         }
       } catch (batchError) {
+        if (stopsTranslation_(batchError, outcome)) return outcome;
         console.error('Batch translation failed, falling back to per-cell:', batchError);
       }
     }
 
     if (!resolved) {
-      chunk.forEach(index => {
+      for (let k = 0; k < chunk.length; k++) {
+        if (k > 0 && deadline && Date.now() > deadline) return outcome;
+        const index = chunk[k];
         try {
-          results[index] = LanguageApp.translate(texts[index], sourceLanguage, targetLanguage);
+          outcome.results[index] = translateText_(texts[index], sourceLanguage, targetLanguage);
         } catch (cellError) {
+          if (stopsTranslation_(cellError, outcome)) return outcome;
           console.error('Error translating cell:', cellError);
-          results[index] = null;
+          outcome.results[index] = null;
+          if (!outcome.failedError) outcome.failedError = errorMessage_(cellError);
         }
-      });
+      }
     }
-  });
+  }
 
-  return results;
+  return outcome;
+}
+
+/** Google's rate limit, daily quota and unsupported languages stop a run instead of failing every remaining cell. */
+function stopsTranslation_(error, outcome) {
+  const kind = translateErrorKind_(error);
+  if (kind === 'other') return false;
+  outcome.stopped = kind;
+  outcome.stopError = errorMessage_(error);
+  return true;
 }
 
 /**
@@ -252,6 +218,10 @@ function translateTexts_(texts, sourceLanguage, targetLanguage) {
 
 const GLOSSARY_KEY = 'TF_GLOSSARY';
 const GLOSSARY_MAX_TERMS = 200;
+const GLOSSARY_MAX_TERM_LENGTH = 100;
+
+/** Document properties hold at most 9 KB per value. */
+const GLOSSARY_MAX_BYTES = 9000;
 
 /** Placeholder shape: XG0GX, XG1GX, ... Restored tolerantly, since translation
  *  can insert spaces around a token or change its case. */
@@ -266,7 +236,7 @@ function getGlossaryTerms_() {
     const raw = PropertiesService.getDocumentProperties().getProperty(GLOSSARY_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed.map(String) : [];
   } catch (error) {
     console.error('Error reading glossary:', error);
     return [];
@@ -294,7 +264,7 @@ function saveGlossary(terms) {
     (Array.isArray(terms) ? terms : []).forEach(function (term) {
       const text = String(term == null ? '' : term).trim();
       if (!text) return;
-      if (text.length > 100) return;
+      if (text.length > GLOSSARY_MAX_TERM_LENGTH) return;
       const key = text.toLowerCase();
       if (seen[key]) return;
       seen[key] = true;
@@ -308,13 +278,21 @@ function saveGlossary(terms) {
       };
     }
 
-    PropertiesService.getDocumentProperties().setProperty(GLOSSARY_KEY, JSON.stringify(cleaned));
+    const json = JSON.stringify(cleaned);
+    if (byteLength_(json) > GLOSSARY_MAX_BYTES) {
+      return {
+        success: false,
+        message: 'The glossary is too long to store in the spreadsheet (Google allows about 9,000 characters). Remove some terms or use shorter ones.'
+      };
+    }
+
+    PropertiesService.getDocumentProperties().setProperty(GLOSSARY_KEY, json);
 
     return { success: true, message: `Glossary saved with ${cleaned.length} term(s).`, terms: cleaned };
 
   } catch (error) {
     console.error('Error saving glossary:', error);
-    return { success: false, message: 'Failed to save glossary: ' + error.message };
+    return { success: false, message: 'Failed to save glossary: ' + errorMessage_(error) };
   }
 }
 
@@ -329,6 +307,10 @@ function addGlossaryTerm(term) {
 
   if (!text) {
     return { success: false, message: 'Enter a term first.' };
+  }
+
+  if (text.length > GLOSSARY_MAX_TERM_LENGTH) {
+    return { success: false, message: `Glossary terms can be at most ${GLOSSARY_MAX_TERM_LENGTH} characters long; this one has ${text.length}.`, terms: terms };
   }
 
   if (terms.some(function (existing) { return existing.toLowerCase() === text.toLowerCase(); })) {
@@ -402,9 +384,10 @@ function protectGlossaryTerms_(text, matchers) {
 
   matchers.forEach(function (matcher) {
     matcher.re.lastIndex = 0;
-    working = working.replace(matcher.re, function () {
+    working = working.replace(matcher.re, function (match) {
       const token = 'XG' + counter + 'GX';
-      tokens[counter] = matcher.term;
+      // The text exactly as it appears in the cell, so its capitalisation survives.
+      tokens[counter] = match;
       counter++;
       return token;
     });
@@ -445,24 +428,16 @@ function restoreGlossaryTerms_(text, tokens) {
  */
 
 const MEMORY_SHEET_NAME = 'TranslateFlow Memory';
+const MEMORY_HEADERS = ['Source Language', 'Target Language', 'Source Text', 'Translation', 'Saved'];
 const MEMORY_MAX_ROWS = 5000;
 
 /**
- * Ensures the memory sheet exists with its header row.
+ * The memory sheet with its header row, or null when it does not exist (and
+ * `create` is false) or a sheet of the user's own has that name.
  * @return {Sheet} The memory sheet
  */
-function getMemorySheet_() {
-  const sheet = getOrCreateSheet(MEMORY_SHEET_NAME);
-
-  if (sheet.getLastRow() < 1) {
-    const headers = ['Source Language', 'Target Language', 'Source Text', 'Translation', 'Saved'];
-    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
-    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#673ab7').setFontColor('white');
-    sheet.setFrozenRows(1);
-    sheet.hideSheet();
-  }
-
-  return sheet;
+function getMemorySheet_(create) {
+  return ownSheet_(MEMORY_SHEET_NAME, MEMORY_HEADERS, create, '#673ab7');
 }
 
 /**
@@ -472,7 +447,8 @@ function getMemorySheet_() {
  * @return {Object} {sourceText: translation}
  */
 function loadTranslationMemory_(sourceLanguage, targetLanguage) {
-  const sheet = getMemorySheet_();
+  const sheet = getMemorySheet_(false);
+  if (!sheet) return {};
   const lastRow = sheet.getLastRow();
   if (lastRow <= 1) return {};
 
@@ -483,6 +459,7 @@ function loadTranslationMemory_(sourceLanguage, targetLanguage) {
   rows.forEach(function (row) {
     if (String(row[0]) !== String(sourceLanguage)) return;
     if (String(row[1]) !== String(targetLanguage)) return;
+    if (row[2] === '' || row[3] === '') return;
     map[String(row[2])] = String(row[3]);
   });
 
@@ -491,20 +468,27 @@ function loadTranslationMemory_(sourceLanguage, targetLanguage) {
 
 /**
  * Appends new translations to the memory in one write, trimming the oldest
- * entries when the sheet grows past its cap.
+ * entries when the sheet grows past its cap. Texts are written as text, so a
+ * remembered string that starts with = + - or @ never becomes a formula.
  * @param {Array<Array>} entries - [sourceLang, targetLang, sourceText, translation]
  */
 function saveTranslationMemory_(entries) {
   if (!entries || entries.length === 0) return;
 
+  const lock = LockService.getDocumentLock();
+  if (!lock.tryLock(5000)) {
+    console.warn('TranslateFlow could not update the translation memory: another user is writing to it.');
+    return;
+  }
   try {
-    const sheet = getMemorySheet_();
+    const sheet = getMemorySheet_(true);
+    if (!sheet) return;
     const now = new Date();
     const rows = entries.map(function (entry) {
-      return [entry[0], entry[1], entry[2], entry[3], now];
+      return [entry[0], entry[1], toCellInput_(entry[2], false), toCellInput_(entry[3], false), now];
     });
 
-    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 5).setValues(rows);
+    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, MEMORY_HEADERS.length).setValues(rows);
 
     const lastRow = sheet.getLastRow();
     if (lastRow - 1 > MEMORY_MAX_ROWS) {
@@ -512,27 +496,30 @@ function saveTranslationMemory_(entries) {
     }
   } catch (error) {
     console.error('Error saving translation memory:', error);
+  } finally {
+    lock.releaseLock();
   }
 }
 
 /**
- * Reports how much is stored in the translation memory.
+ * Reports how much is stored in the translation memory. Reading it never
+ * creates the memory sheet.
  * @return {Object} {success, entries, pairs}
  */
 function getTranslationMemoryStats() {
   try {
-    const sheet = getMemorySheet_();
-    const lastRow = sheet.getLastRow();
-
-    if (lastRow <= 1) {
+    const sheet = getMemorySheet_(false);
+    if (!sheet || sheet.getLastRow() <= 1) {
       return { success: true, entries: 0, pairs: [] };
     }
 
-    const rows = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
+    const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues().filter(function (row) {
+      return row[0] !== '';
+    });
     const counts = {};
 
     rows.forEach(function (row) {
-      const key = String(row[0]) + ' → ' + String(row[1]);
+      const key = languageName_(String(row[0])) + ' → ' + languageName_(String(row[1]));
       counts[key] = (counts[key] || 0) + 1;
     });
 
@@ -544,7 +531,7 @@ function getTranslationMemoryStats() {
 
   } catch (error) {
     console.error('Error reading translation memory stats:', error);
-    return { success: false, message: 'Failed to read translation memory: ' + error.message };
+    return { success: false, message: 'Failed to read translation memory: ' + errorMessage_(error) };
   }
 }
 
@@ -554,820 +541,590 @@ function getTranslationMemoryStats() {
  */
 function clearTranslationMemory() {
   try {
-    const sheet = getMemorySheet_();
-    const lastRow = sheet.getLastRow();
-
-    if (lastRow > 1) {
-      sheet.getRange(2, 1, lastRow - 1, 5).clearContent();
+    const sheet = getMemorySheet_(false);
+    if (!sheet || sheet.getLastRow() <= 1) {
+      return { success: true, message: 'The translation memory is already empty.' };
     }
+
+    sheet.getRange(2, 1, sheet.getLastRow() - 1, MEMORY_HEADERS.length).clearContent();
 
     return { success: true, message: 'Translation memory cleared.' };
 
   } catch (error) {
     console.error('Error clearing translation memory:', error);
-    return { success: false, message: 'Failed to clear translation memory: ' + error.message };
-  }
-}
-
-function translateRange(translationData) {
-  try {
-    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-    const sheet = spreadsheet.getSheetByName(translationData.sheetName);
-
-    if (!sheet) {
-      return { success: false, message: 'Sheet not found.' };
-    }
-
-    const sourceRange = sheet.getRange(translationData.sourceRange);
-    const values = sourceRange.getValues();
-    const formattings = translationData.preserveFormatting ? sourceRange.getTextStyles() : null;
-
-    if (values.length === 0) {
-      return { success: false, message: 'No data to translate.' };
-    }
-
-    // Collect every cell that actually needs translating, so one pass can be
-    // batched instead of calling LanguageApp once per cell.
-    const pending = [];
-    values.forEach((row, i) => {
-      row.forEach((cell, j) => {
-        const originalText = cell.toString();
-        if (originalText.trim() !== '') {
-          pending.push({ row: i, col: j, text: originalText });
-        }
-      });
-    });
-
-    if (pending.length > TF_MAX_CELLS) {
-      return {
-        success: false,
-        message: `That range holds ${pending.length} cells with text. TranslateFlow translates at most ${TF_MAX_CELLS} cells per run to stay inside the Google Translate quota and the 6-minute script limit. Select a smaller range and run it again.`
-      };
-    }
-
-    // 'auto' is passed to LanguageApp as an empty source language so Google
-    // detects it server-side. The built-in stopword guess is only a hint and
-    // is not used to decide what gets translated.
-    const sourceLanguage = (!translationData.sourceLanguage || translationData.sourceLanguage === 'auto')
-      ? ''
-      : translationData.sourceLanguage;
-
-    const settings = getSettings();
-    const useGlossary = translationData.useGlossary === undefined
-      ? settings.useGlossary
-      : translationData.useGlossary !== false;
-    const useMemory = translationData.useMemory === undefined
-      ? settings.useMemory
-      : translationData.useMemory !== false;
-
-    const memoryKeySource = sourceLanguage || 'auto';
-    const memory = useMemory ? loadTranslationMemory_(memoryKeySource, translationData.targetLanguage) : null;
-
-    const glossaryTerms = useGlossary ? getGlossaryTerms_() : [];
-    const matchers = glossaryTerms.length ? buildGlossaryMatchers_(glossaryTerms) : [];
-
-    const translations = new Array(pending.length).fill(null);
-    const outstanding = [];   // positions in `pending` still needing translation
-    const protectedTexts = [];
-    const tokenMaps = [];
-    let memoryHits = 0;
-    let glossarySkipped = 0;
-
-    pending.forEach((item, index) => {
-      if (memory && Object.prototype.hasOwnProperty.call(memory, item.text)) {
-        translations[index] = memory[item.text];
-        memoryHits++;
-        return;
-      }
-
-      if (matchers.length) {
-        const guarded = protectGlossaryTerms_(item.text, matchers);
-        if (guarded.skipped) glossarySkipped++;
-        protectedTexts.push(guarded.text);
-        tokenMaps.push(guarded.tokens);
-      } else {
-        protectedTexts.push(item.text);
-        tokenMaps.push({});
-      }
-
-      outstanding.push(index);
-    });
-
-    const fresh = outstanding.length
-      ? translateTexts_(protectedTexts, sourceLanguage, translationData.targetLanguage)
-      : [];
-
-    // Put the protected terms back, and remember what the machine produced.
-    const memoryEntries = [];
-    let glossaryUnrestored = 0;
-
-    outstanding.forEach((pendingIndex, position) => {
-      const translated = fresh[position];
-      if (translated === null || translated === undefined) {
-        translations[pendingIndex] = null;
-        return;
-      }
-
-      const restored = restoreGlossaryTerms_(translated, tokenMaps[position]);
-      if (restored.missing > 0) glossaryUnrestored++;
-
-      translations[pendingIndex] = restored.text;
-
-      if (useMemory) {
-        memoryEntries.push([
-          memoryKeySource,
-          translationData.targetLanguage,
-          pending[pendingIndex].text,
-          restored.text
-        ]);
-      }
-    });
-
-    if (memoryEntries.length) {
-      saveTranslationMemory_(memoryEntries);
-    }
-
-    // Rebuild the grid, keeping untouched cells as they were.
-    const translatedValues = values.map(row => row.map(cell => cell.toString()));
-    const translationHistory = [];
-    const recordHistory = getSettingValue('enable_history', 'true') === 'true';
-    let translatedCount = 0;
-    let failedCount = 0;
-
-    pending.forEach((item, index) => {
-      const translatedText = translations[index];
-
-      if (translatedText === null || translatedText === undefined) {
-        translatedValues[item.row][item.col] = `[Translation Error: ${item.text}]`;
-        failedCount++;
-        return;
-      }
-
-      translatedValues[item.row][item.col] = translatedText;
-      translatedCount++;
-
-      if (recordHistory) {
-        translationHistory.push({
-          timestamp: new Date(),
-          sourceLanguage: sourceLanguage || 'auto',
-          targetLanguage: translationData.targetLanguage,
-          originalText: item.text,
-          translatedText: translatedText,
-          sourceRange: `${translationData.sourceRange}`,
-          targetRange: '', // Will be updated after determining output location
-          user: Session.getActiveUser().getEmail(),
-          confidence: '' // LanguageApp does not report a confidence score
-        });
-      }
-    });
-
-    // Output translations based on mode
-    let outputRange;
-    const outputMode = translationData.outputMode || 'new_column';
-    
-    if (outputMode === 'replace') {
-      // Replace original values
-      sourceRange.setValues(translatedValues);
-      outputRange = sourceRange;
-    } else if (outputMode === 'new_column') {
-      // Place in adjacent column
-      const outputCol = sourceRange.getLastColumn() + 1;
-      outputRange = sheet.getRange(sourceRange.getRow(), outputCol, values.length, values[0].length);
-      outputRange.setValues(translatedValues);
-      
-      // Add header if starting from row 1
-      if (sourceRange.getRow() === 1) {
-        const headerRange = sheet.getRange(1, outputCol, 1, values[0].length);
-        const headers = [];
-        for (let i = 0; i < values[0].length; i++) {
-          headers.push(`Translated (${translationData.targetLanguage.toUpperCase()})`);
-        }
-        headerRange.setValues([headers]);
-        headerRange.setFontWeight('bold');
-        headerRange.setBackground('#e8f0fe');
-      }
-    } else if (outputMode === 'new_sheet') {
-      // Create new sheet for translations
-      const newSheetName = `${sheet.getName()}_${translationData.targetLanguage.toUpperCase()}`;
-      let newSheet;
-      
-      try {
-        newSheet = spreadsheet.getSheetByName(newSheetName);
-        if (newSheet) {
-          newSheet.clear();
-        } else {
-          newSheet = spreadsheet.insertSheet(newSheetName);
-        }
-      } catch (sheetError) {
-        newSheet = spreadsheet.insertSheet(`Translations_${Date.now()}`);
-      }
-      
-      outputRange = newSheet.getRange(1, 1, values.length, values[0].length);
-      outputRange.setValues(translatedValues);
-      
-      // Copy formatting if requested
-      if (translationData.preserveFormatting && formattings) {
-        outputRange.setTextStyles(formattings);
-      }
-    }
-    
-    // Update translation history with output range
-    if (translationHistory.length > 0 && outputRange) {
-      translationHistory.forEach(entry => {
-        entry.targetRange = outputRange.getA1Notation();
-      });
-      saveTranslationHistory(translationHistory);
-    }
-    
-    return {
-      success: true,
-      message: `Successfully translated ${translatedCount} cells.` +
-        (memoryHits ? ` ${memoryHits} came from translation memory and were not re-translated.` : '') +
-        (glossaryTerms.length ? ` ${glossaryTerms.length} glossary term(s) were protected from translation.` : '') +
-        (glossaryUnrestored ? ` ${glossaryUnrestored} cell(s) came back without every protected term intact — check those cells.` : '') +
-        (glossarySkipped ? ` ${glossarySkipped} cell(s) already contained text shaped like a protection marker and were translated without glossary protection.` : '') +
-        (failedCount ? ` ${failedCount} cell(s) could not be translated and are marked in the output.` : ''),
-      translatedCount: translatedCount,
-      failedCount: failedCount,
-      memoryHits: memoryHits,
-      glossaryTerms: glossaryTerms.length,
-      glossaryUnrestored: glossaryUnrestored,
-      glossarySkipped: glossarySkipped,
-      outputRange: outputRange ? outputRange.getA1Notation() : null,
-      outputSheet: outputMode === 'new_sheet' ? (outputRange ? outputRange.getSheet().getName() : null) : sheet.getName()
-    };
-    
-  } catch (error) {
-    console.error('Error translating range:', error);
-    return { success: false, message: 'Translation failed: ' + error.message };
-  }
-}
-
-function translateText(text, sourceLanguage, targetLanguage) {
-  try {
-    if (!text || text.trim() === '') {
-      return { success: false, message: 'No text to translate.' };
-    }
-    
-    // Detect source language if auto
-    if (sourceLanguage === 'auto') {
-      sourceLanguage = detectLanguage(text);
-    }
-    
-    // Skip translation if source and target are the same
-    if (sourceLanguage === targetLanguage) {
-      return {
-        success: true,
-        originalText: text,
-        translatedText: text,
-        sourceLanguage: sourceLanguage,
-        targetLanguage: targetLanguage,
-        skipped: true
-      };
-    }
-    
-    const translatedText = LanguageApp.translate(
-      text,
-      sourceLanguage === 'auto' ? '' : sourceLanguage,
-      targetLanguage
-    );
-    
-    return {
-      success: true,
-      originalText: text,
-      translatedText: translatedText,
-      sourceLanguage: sourceLanguage,
-      targetLanguage: targetLanguage,
-      skipped: false
-    };
-    
-  } catch (error) {
-    console.error('Error translating text:', error);
-    return { success: false, message: 'Translation failed: ' + error.message };
+    return { success: false, message: 'Failed to clear translation memory: ' + errorMessage_(error) };
   }
 }
 
 /**
- * Rough language guess based on common function words. This is NOT language
- * detection: it recognises six European languages by stopword and returns
- * 'auto' for everything else. It carries no confidence score and must never be
- * presented as one. Actual translation passes '' to LanguageApp so Google
- * performs the real detection.
+ * Translates a range of a sheet ({sheetName, sourceRange, sourceLanguage,
+ * targetLanguage, outputMode, preserveFormatting, useGlossary, useMemory}).
+ * Translates for about 25 seconds and returns the progress; while `done` is
+ * false, call continueTranslation(result.job) to go on.
  */
-function detectLanguage(text) {
-  try {
-    if (!text || text.trim() === '') {
-      return 'auto';
+function translateRange(translationData) {
+  return runSafely_(function () {
+    const data = translationData || {};
+    const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = data.sheetName ? spreadsheet.getSheetByName(String(data.sheetName)) : spreadsheet.getActiveSheet();
+
+    if (!sheet) {
+      throw userError_('Sheet not found.');
     }
 
-    const cleanText = text.toLowerCase().trim();
-    
-    // English patterns
-    if (/\b(the|and|or|but|is|are|was|were|have|has|had|will|would|could|should)\b/.test(cleanText)) {
-      return 'en';
+    let sourceRange;
+    try {
+      sourceRange = sheet.getRange(String(data.sourceRange || ''));
+    } catch (error) {
+      throw userError_('"' + data.sourceRange + '" is not a valid range on "' + sheet.getName() + '".');
     }
-    
-    // Spanish patterns
-    if (/\b(el|la|los|las|un|una|y|o|pero|es|son|era|fueron|tiene|tendrá)\b/.test(cleanText)) {
-      return 'es';
-    }
-    
-    // French patterns
-    if (/\b(le|la|les|un|une|et|ou|mais|est|sont|était|ont|aura|avec|dans)\b/.test(cleanText)) {
-      return 'fr';
-    }
-    
-    // German patterns
-    if (/\b(der|die|das|ein|eine|und|oder|aber|ist|sind|war|haben|wird|mit|von)\b/.test(cleanText)) {
-      return 'de';
-    }
-    
-    // Italian patterns
-    if (/\b(il|la|lo|gli|le|un|una|e|o|ma|è|sono|era|hanno|avrà|con|di)\b/.test(cleanText)) {
-      return 'it';
-    }
-    
-    // Portuguese patterns
-    if (/\b(o|a|os|as|um|uma|e|ou|mas|é|são|era|têm|terá|com|de|para)\b/.test(cleanText)) {
-      return 'pt';
-    }
-    
-    // Default to auto-detect if no patterns match
-    return 'auto';
-    
-  } catch (error) {
-    console.error('Error detecting language:', error);
-    return 'auto';
-  }
-}
-
-function autoDetectLanguage() {
-  try {
-    const sheet = SpreadsheetApp.getActiveSheet();
-    const range = sheet.getActiveRange();
-    
-    if (!range || range.getNumRows() === 0 || range.getNumColumns() === 0) {
-      SpreadsheetApp.getUi().alert('Error', 'Please select a range to analyze.', SpreadsheetApp.getUi().ButtonSet.OK);
-      return;
-    }
-    
-    const values = range.getValues();
-    const languageDetections = {};
-    let totalCells = 0;
-    
-    // Analyze text in selected range
-    values.forEach(row => {
-      row.forEach(cell => {
-        const text = cell.toString().trim();
-        if (text) {
-          const detectedLang = detectLanguage(text);
-          languageDetections[detectedLang] = (languageDetections[detectedLang] || 0) + 1;
-          totalCells++;
-        }
-      });
-    });
-    
-    if (totalCells === 0) {
-      SpreadsheetApp.getUi().alert('Info', 'No text found in the selected range.', SpreadsheetApp.getUi().ButtonSet.OK);
-      return;
-    }
-    
-    // Find the most frequently matched language
-    let mostCommonLang = 'auto';
-    let maxCount = 0;
-
-    Object.entries(languageDetections).forEach(([lang, count]) => {
-      if (count > maxCount) {
-        maxCount = count;
-        mostCommonLang = lang;
-      }
-    });
-
-    const languageNames = getLanguageNames();
-    const languageName = languageNames[mostCommonLang] || 'Not recognized';
-
-    // No confidence score is reported: this is a stopword match, not a
-    // statistical detector, and inventing a percentage would misrepresent it.
-    let message = 'Language Guess (keyword match)\n\n';
-    message += `This check looks for common words in English, Spanish, French, German, Italian and Portuguese only. Cells in any other language are reported as "Not recognized".\n\n`;
-    message += `Most matched: ${languageName} (${maxCount} of ${totalCells} cells)\n\n`;
-    message += 'Breakdown:\n';
-
-    Object.entries(languageDetections)
-      .sort(([, a], [, b]) => b - a)
-      .forEach(([lang, count]) => {
-        const name = languageNames[lang] || 'Not recognized';
-        message += `${name}: ${count} of ${totalCells} cells\n`;
-      });
-
-    message += '\nWhen translating, leave the source language on "Auto" — Google Translate does its own detection, which is more reliable than this check.';
-
-    SpreadsheetApp.getUi().alert('Language Guess', message, SpreadsheetApp.getUi().ButtonSet.OK);
-
-  } catch (error) {
-    console.error('Error in auto-detect language:', error);
-    SpreadsheetApp.getUi().alert('Error', 'Language detection failed: ' + error.message, SpreadsheetApp.getUi().ButtonSet.OK);
-  }
-}
-
-function getSupportedLanguages() {
-  return {
-    success: true,
-    languages: {
-      'auto': 'Auto-detect',
-      'af': 'Afrikaans',
-      'am': 'Amharic',
-      'ar': 'Arabic',
-      'az': 'Azerbaijani',
-      'be': 'Belarusian',
-      'bg': 'Bulgarian',
-      'bn': 'Bengali',
-      'ca': 'Catalan',
-      'ceb': 'Cebuano',
-      'cs': 'Czech',
-      'cy': 'Welsh',
-      'da': 'Danish',
-      'de': 'German',
-      'el': 'Greek',
-      'en': 'English',
-      'eo': 'Esperanto',
-      'es': 'Spanish',
-      'et': 'Estonian',
-      'eu': 'Basque',
-      'fa': 'Persian',
-      'fi': 'Finnish',
-      'fr': 'French',
-      'ga': 'Irish',
-      'gl': 'Galician',
-      'gu': 'Gujarati',
-      'ha': 'Hausa',
-      'he': 'Hebrew',
-      'hi': 'Hindi',
-      'hr': 'Croatian',
-      'hu': 'Hungarian',
-      'hy': 'Armenian',
-      'id': 'Indonesian',
-      'ig': 'Igbo',
-      'is': 'Icelandic',
-      'it': 'Italian',
-      'ja': 'Japanese',
-      'jv': 'Javanese',
-      'ka': 'Georgian',
-      'kk': 'Kazakh',
-      'km': 'Khmer',
-      'kn': 'Kannada',
-      'ko': 'Korean',
-      'ku': 'Kurdish (Kurmanji)',
-      'ky': 'Kyrgyz',
-      'la': 'Latin',
-      'lo': 'Lao',
-      'lt': 'Lithuanian',
-      'lv': 'Latvian',
-      'mg': 'Malagasy',
-      'mk': 'Macedonian',
-      'ml': 'Malayalam',
-      'mn': 'Mongolian',
-      'mr': 'Marathi',
-      'ms': 'Malay',
-      'mt': 'Maltese',
-      'my': 'Burmese',
-      'ne': 'Nepali',
-      'nl': 'Dutch',
-      'no': 'Norwegian',
-      'ny': 'Chichewa',
-      'pa': 'Punjabi',
-      'pl': 'Polish',
-      'ps': 'Pashto',
-      'pt': 'Portuguese',
-      'ro': 'Romanian',
-      'ru': 'Russian',
-      'rw': 'Kinyarwanda',
-      'sd': 'Sindhi',
-      'si': 'Sinhala',
-      'sk': 'Slovak',
-      'sl': 'Slovenian',
-      'sn': 'Shona',
-      'so': 'Somali',
-      'sq': 'Albanian',
-      'sr': 'Serbian',
-      'st': 'Sesotho',
-      'su': 'Sundanese',
-      'sv': 'Swedish',
-      'sw': 'Swahili',
-      'ta': 'Tamil',
-      'te': 'Telugu',
-      'tg': 'Tajik',
-      'th': 'Thai',
-      'tl': 'Filipino',
-      'tr': 'Turkish',
-      'uk': 'Ukrainian',
-      'ur': 'Urdu',
-      'uz': 'Uzbek',
-      'vi': 'Vietnamese',
-      'xh': 'Xhosa',
-      'yi': 'Yiddish',
-      'yo': 'Yoruba',
-      'zh': 'Chinese (Simplified)',
-      'zh-TW': 'Chinese (Traditional)',
-      'zu': 'Zulu'
-    }
-  };
-}
-
-function getLanguageNames() {
-  const languages = getSupportedLanguages();
-  return languages.languages;
-}
-
-function batchTranslate(batchData) {
-  try {
-    const results = [];
-    const batchSize = parseInt(getSettingValue('batch_size', '50'));
-    
-    for (let i = 0; i < batchData.length; i += batchSize) {
-      const batch = batchData.slice(i, i + batchSize);
-      
-      batch.forEach((item, index) => {
-        try {
-          const result = translateText(item.text, item.sourceLanguage, item.targetLanguage);
-          results.push({
-            index: i + index,
-            ...result
-          });
-        } catch (error) {
-          results.push({
-            index: i + index,
-            success: false,
-            message: error.message,
-            originalText: item.text
-          });
-        }
-      });
-      
-      // Add delay between batches
-      if (i + batchSize < batchData.length) {
-        Utilities.sleep(200);
-      }
-    }
-    
-    return {
-      success: true,
-      results: results,
-      totalProcessed: results.length,
-      successCount: results.filter(r => r.success).length
-    };
-    
-  } catch (error) {
-    console.error('Error in batch translate:', error);
-    return { success: false, message: 'Batch translation failed: ' + error.message };
-  }
-}
-
-function saveTranslationHistory(translations) {
-  try {
-    if (!Array.isArray(translations) || translations.length === 0) {
-      return;
-    }
-    
-    const historySheet = getOrCreateSheet(HISTORY_SHEET_NAME);
-    
-    const rows = translations.map(t => [
-      t.timestamp,
-      t.sourceLanguage,
-      t.targetLanguage,
-      t.originalText,
-      t.translatedText,
-      t.sourceRange,
-      t.targetRange,
-      t.user,
-      t.confidence
-    ]);
-    
-    historySheet.getRange(historySheet.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
-    
-  } catch (error) {
-    console.error('Error saving translation history:', error);
-  }
-}
-
-function getTranslationHistory(limit) {
-  try {
-    limit = limit || 100;
-    
-    const historySheet = getOrCreateSheet(HISTORY_SHEET_NAME);
-    const data = historySheet.getDataRange().getValues();
-    
-    if (data.length <= 1) {
-      return { success: true, history: [] };
-    }
-    
-    const headers = data[0];
-    const history = data.slice(1, limit + 1).map(row => {
-      const entry = {};
-      headers.forEach((header, index) => {
-        entry[header.toLowerCase().replace(/\s+/g, '')] = row[index];
-      });
-      return entry;
-    });
-    
-    // Sort by timestamp descending
-    history.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-    
-    return { success: true, history: history };
-    
-  } catch (error) {
-    console.error('Error getting translation history:', error);
-    return { success: false, message: 'Failed to get translation history: ' + error.message };
-  }
-}
-
-function viewTranslationHistory() {
-  try {
-    const historySheet = getOrCreateSheet(HISTORY_SHEET_NAME);
-    historySheet.showSheet();
-    SpreadsheetApp.setActiveSheet(historySheet);
-    
-  } catch (error) {
-    console.error('Error viewing translation history:', error);
-    SpreadsheetApp.getUi().alert('Error', 'Failed to open translation history: ' + error.message, SpreadsheetApp.getUi().ButtonSet.OK);
-  }
-}
-
-function clearTranslationHistory() {
-  try {
-    const ui = SpreadsheetApp.getUi();
-    const result = ui.alert('Clear Translation History', 
-      'Are you sure you want to clear all translation history? This action cannot be undone.', 
-      ui.ButtonSet.YES_NO);
-    
-    if (result === ui.Button.YES) {
-      const historySheet = getOrCreateSheet(HISTORY_SHEET_NAME);
-      
-      if (historySheet.getLastRow() > 1) {
-        historySheet.getRange(2, 1, historySheet.getLastRow() - 1, historySheet.getLastColumn()).clear();
-      }
-      
-      ui.alert('Success', 'Translation history cleared successfully.', ui.ButtonSet.OK);
-    }
-    
-  } catch (error) {
-    console.error('Error clearing translation history:', error);
-    SpreadsheetApp.getUi().alert('Error', 'Failed to clear history: ' + error.message, SpreadsheetApp.getUi().ButtonSet.OK);
-  }
-}
-
-function getCurrentSelection() {
-  try {
-    const sheet = SpreadsheetApp.getActiveSheet();
-    const range = sheet.getActiveRange();
-    
-    if (!range) {
-      return { success: false, message: 'No range selected.' };
-    }
-    
-    const values = range.getValues();
-    let textCellCount = 0;
-    let totalCellCount = range.getNumRows() * range.getNumColumns();
-    
-    // Count cells with text content
-    values.forEach(row => {
-      row.forEach(cell => {
-        if (cell && cell.toString().trim()) {
-          textCellCount++;
-        }
-      });
-    });
-    
-    return {
-      success: true,
-      sheetName: sheet.getName(),
-      range: range.getA1Notation(),
-      numRows: range.getNumRows(),
-      numCols: range.getNumColumns(),
-      totalCells: totalCellCount,
-      textCells: textCellCount,
-      sampleText: textCellCount > 0 ? values.flat().find(cell => cell && cell.toString().trim())?.toString().substring(0, 100) : ''
-    };
-    
-  } catch (error) {
-    console.error('Error getting current selection:', error);
-    return { success: false, message: 'Failed to get current selection: ' + error.message };
-  }
-}
-
-function initializeSettings() {
-  const properties = PropertiesService.getDocumentProperties();
-  const defaultSettings = {
-    'TF_DEFAULT_SOURCE_LANGUAGE': 'auto',
-    'TF_DEFAULT_TARGET_LANGUAGE': 'en',
-    'TF_OUTPUT_MODE': 'new_column',
-    'TF_PRESERVE_FORMATTING': 'true',
-    'TF_BATCH_SIZE': '50',
-    'TF_ENABLE_HISTORY': 'true',
-    'TF_USE_GLOSSARY': 'true',
-    'TF_USE_MEMORY': 'true'
-  };
-
-  Object.entries(defaultSettings).forEach(([key, value]) => {
-    if (!properties.getProperty(key)) {
-      properties.setProperty(key, value);
-    }
+    return processChunk_(createJob_(sheet, sourceRange, data, 'Range'), CHUNK_TIME_MS);
   });
 }
 
-function getSettings() {
-  const properties = PropertiesService.getDocumentProperties();
-  return {
-    defaultSourceLanguage: properties.getProperty('TF_DEFAULT_SOURCE_LANGUAGE') || 'auto',
-    defaultTargetLanguage: properties.getProperty('TF_DEFAULT_TARGET_LANGUAGE') || 'en',
-    outputMode: properties.getProperty('TF_OUTPUT_MODE') || 'new_column',
-    preserveFormatting: properties.getProperty('TF_PRESERVE_FORMATTING') === 'true',
-    batchSize: parseInt(properties.getProperty('TF_BATCH_SIZE')) || 50,
-    enableHistory: properties.getProperty('TF_ENABLE_HISTORY') === 'true',
-    // Both default to on for a document that has never been configured.
-    useGlossary: properties.getProperty('TF_USE_GLOSSARY') !== 'false',
-    useMemory: properties.getProperty('TF_USE_MEMORY') !== 'false'
-  };
-}
-
-function saveSettings(settings) {
-  try {
-    const properties = PropertiesService.getDocumentProperties();
-    
-    properties.setProperties({
-      'TF_DEFAULT_SOURCE_LANGUAGE': settings.defaultSourceLanguage || 'auto',
-      'TF_DEFAULT_TARGET_LANGUAGE': settings.defaultTargetLanguage || 'en',
-      'TF_OUTPUT_MODE': settings.outputMode || 'new_column',
-      'TF_PRESERVE_FORMATTING': settings.preserveFormatting ? 'true' : 'false',
-      'TF_BATCH_SIZE': (settings.batchSize || 50).toString(),
-      'TF_ENABLE_HISTORY': settings.enableHistory ? 'true' : 'false',
-      'TF_USE_GLOSSARY': settings.useGlossary === false ? 'false' : 'true',
-      'TF_USE_MEMORY': settings.useMemory === false ? 'false' : 'true'
-    });
-    
-    return { success: true, message: 'Settings saved successfully!' };
-    
-  } catch (error) {
-    console.error('Error saving settings:', error);
-    return { success: false, message: 'Failed to save settings: ' + error.message };
-  }
-}
-
-function getSettingValue(key, defaultValue) {
-  try {
-    // Document properties (saved via the Settings dialog) take precedence
-    const propValue = PropertiesService.getDocumentProperties().getProperty('TF_' + key.toUpperCase());
-    if (propValue !== null && propValue !== '') {
-      return propValue;
-    }
-
-    const settingsSheet = getOrCreateSheet(SETTINGS_SHEET_NAME);
-    const data = settingsSheet.getDataRange().getValues();
-    
-    for (let i = 1; i < data.length; i++) {
-      if (data[i][0] === key) {
-        return data[i][1] || defaultValue;
-      }
-    }
-    
-    return defaultValue;
-    
-  } catch (error) {
-    return defaultValue;
-  }
-}
-
-function getOrCreateSheet(sheetName) {
-  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = spreadsheet.getSheetByName(sheetName);
-  
-  if (!sheet) {
-    sheet = spreadsheet.insertSheet(sheetName);
-  }
-  
-  return sheet;
+/**
+ * Translates the cells selected right now (same options as translateRange,
+ * without sheetName and sourceRange).
+ */
+function translateSelection(options) {
+  return runSafely_(function () {
+    const sheet = SpreadsheetApp.getActiveSheet();
+    return processChunk_(createJob_(sheet, sheet.getActiveRange(), options || {}, 'Selection'), CHUNK_TIME_MS);
+  });
 }
 
 /**
- * Custom function for direct cell translation
- * Usage: =TRANSLATE_SHEET(A1, "es") or =TRANSLATE_SHEET(A1, "auto", "fr")
+ * Continues a translation started by translateSelection or translateRange.
+ * @param {Object} job the `job` returned by the previous call
  */
-function TRANSLATE_SHEET(text, targetLanguage, sourceLanguage) {
+function continueTranslation(job) {
+  return runSafely_(function () {
+    return processChunk_(restoreJob_(job), CHUNK_TIME_MS);
+  });
+}
+
+/** Turns the add-on's own validation messages into {success: false, message}; real bugs still throw. */
+function runSafely_(work) {
   try {
-    if (!text || text.toString().trim() === '') {
-      return '';
-    }
-    
-    const source = sourceLanguage || 'auto';
-    const target = targetLanguage || 'en';
-    
-    return LanguageApp.translate(text.toString(), source === 'auto' ? '' : source, target);
-    
+    return work();
   } catch (error) {
-    return `#ERROR: ${error.message}`;
+    if (error && error.userFacing) return { success: false, message: error.message };
+    throw error;
   }
 }
 
-function include(filename) {
-  return HtmlService.createHtmlOutputFromFile(filename).getContent();
+/**
+ * Translates text typed in the sidebar's Text tab. The glossary applies here
+ * too; "Auto-detect" lets Google Translate recognise the language.
+ */
+function translateText(text, sourceLanguage, targetLanguage) {
+  const value = String(text === null || text === undefined ? '' : text);
+  if (!value.trim()) {
+    return { success: false, message: 'No text to translate.' };
+  }
+  if (value.length > MAX_TEXT_LENGTH) {
+    return { success: false, message: 'The text has ' + value.length + ' characters. Translate up to ' + MAX_TEXT_LENGTH + ' characters at a time.' };
+  }
+  const source = normalizeLanguage_(sourceLanguage || 'auto', true);
+  if (!source) {
+    return { success: false, message: 'Unknown source language "' + truncate_(String(sourceLanguage), 30) + '".' };
+  }
+  const target = normalizeLanguage_(targetLanguage, false);
+  if (!target) {
+    return { success: false, message: 'Choose a language to translate into.' };
+  }
+
+  // Skip translation if source and target are the same
+  if (source === target) {
+    return {
+      success: true,
+      originalText: value,
+      translatedText: value,
+      sourceLanguage: source,
+      targetLanguage: target,
+      sourceName: languageName_(source),
+      targetName: languageName_(target),
+      skipped: true
+    };
+  }
+
+  const matchers = getSettings().useGlossary ? buildGlossaryMatchers_(getGlossaryTerms_()) : [];
+  const guarded = matchers.length ? protectGlossaryTerms_(value, matchers) : { text: value, tokens: {}, skipped: false };
+  let translated;
+  try {
+    translated = translateText_(guarded.text, source, target);
+  } catch (error) {
+    return { success: false, message: describeTranslateError_(error) };
+  }
+  const restored = restoreGlossaryTerms_(translated, guarded.tokens);
+  const protectedTerms = Object.keys(guarded.tokens).length;
+  rememberLanguages_(source, target);
+  logHistory_({
+    type: 'Text',
+    source: source,
+    target: target,
+    cells: 1,
+    characters: value.length,
+    from: 'Sidebar text box',
+    to: 'Sidebar',
+    notes: protectedTerms ? 'glossary terms kept: ' + protectedTerms : ''
+  });
+
+  return {
+    success: true,
+    originalText: value,
+    translatedText: restored.text,
+    sourceLanguage: source,
+    targetLanguage: target,
+    sourceName: languageName_(source),
+    targetName: languageName_(target),
+    glossaryTerms: protectedTerms,
+    glossaryMissing: restored.missing,
+    skipped: false
+  };
+}
+
+function describeTranslateError_(error) {
+  const kind = translateErrorKind_(error);
+  if (kind === 'daily') return 'Google\'s daily translation limit for your account has been reached. Try again tomorrow.';
+  if (kind === 'rate') return 'Google Translate is busy. Try again in a minute.';
+  if (kind === 'language') return 'Google Translate could not translate between these languages: ' + errorMessage_(error);
+  return 'Translation failed: ' + errorMessage_(error);
+}
+
+/**
+ * Detects the languages of the selected text cells with Google Sheets'
+ * DETECTLANGUAGE function (up to 200 cells), the same detection Google uses.
+ */
+function detectSelectionLanguages() {
+  const sheet = SpreadsheetApp.getActiveSheet();
+  const range = sheet.getActiveRange();
+  const block = range ? dataPart_(sheet, range) : null;
+  if (!block) {
+    return { success: false, message: 'Select cells with text to detect their language.' };
+  }
+  const values = block.getValues();
+  const formulas = block.getFormulas();
+  const refs = [];
+  let totalText = 0;
+  values.forEach((row, i) => row.forEach((value, j) => {
+    if (cellKind_(value, formulas[i][j]) !== 'text') return;
+    totalText++;
+    if (refs.length < DETECT_SAMPLE_SIZE) refs.push(columnLetter_(block.getColumn() + j) + (block.getRow() + i));
+  }));
+  const where = sheet.getName() + '!' + block.getA1Notation();
+  if (!refs.length) {
+    return { success: false, message: 'There is no text to check in ' + where + '.' };
+  }
+  const counts = {};
+  let undetected = 0;
+  detectLanguages_(sheet, refs).forEach(code => {
+    if (code) counts[code] = (counts[code] || 0) + 1;
+    else undetected++;
+  });
+  const languages = Object.keys(counts).map(code => ({
+    code: code,
+    name: languageName_(code),
+    count: counts[code],
+    percent: Math.round(counts[code] * 100 / refs.length)
+  })).sort((a, b) => b.count - a.count);
+  const checked = refs.length < totalText ? 'Checked ' + refs.length + ' of ' + totalText + ' text cells' : 'Checked ' + plural_(totalText, 'text cell');
+  let message;
+  if (!languages.length) {
+    message = 'Google Sheets could not detect the language of the text in ' + where + '.';
+  } else {
+    message = checked + ' in ' + where + ':\n\n' + languages.map(language =>
+      language.name + ': ' + plural_(language.count, 'cell') + ' (' + language.percent + '%)').join('\n') +
+      (undetected ? '\nNot detected: ' + plural_(undetected, 'cell') : '');
+  }
+  return { success: true, range: where, checked: refs.length, totalText: totalText, undetected: undetected, languages: languages, message: message };
+}
+
+/** Runs DETECTLANGUAGE on cells through a temporary sheet that is deleted again. */
+function detectLanguages_(sheet, refs) {
+  const ss = sheet.getParent();
+  const temp = ss.insertSheet(uniqueSheetName_(ss, 'TranslateFlow language check'));
+  try {
+    sheet.activate();
+    const prefix = '\'' + sheet.getName().replace(/'/g, '\'\'') + '\'!';
+    const range = temp.getRange(1, 1, refs.length, 1);
+    range.setFormulas(refs.map(ref => ['=DETECTLANGUAGE(' + prefix + ref + ')']));
+    let results = [];
+    for (let attempt = 0; attempt < 5; attempt++) {
+      SpreadsheetApp.flush();
+      results = range.getValues().map(row => String(row[0]).trim());
+      if (!results.some(value => /^loading/i.test(value))) break;
+      Utilities.sleep(800);
+    }
+    return results.map(value => (value && !/^(#|loading)/i.test(value) ? normalizeLanguage_(value, false) || value : null));
+  } finally {
+    ss.deleteSheet(temp);
+    sheet.activate();
+  }
+}
+
+/**
+ * Menu: shows the languages of the selected cells.
+ */
+function autoDetectLanguage() {
+  const ui = SpreadsheetApp.getUi();
+  try {
+    ui.alert('Detect Language', detectSelectionLanguages().message, ui.ButtonSet.OK);
+  } catch (error) {
+    ui.alert('Detect Language', 'Language detection failed: ' + errorMessage_(error), ui.ButtonSet.OK);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// History
+// ---------------------------------------------------------------------------
+
+function isOwnSheet_(sheet) {
+  const name = sheet.getName();
+  return name === HISTORY_SHEET_NAME || name === MEMORY_SHEET_NAME;
+}
+
+/**
+ * One of TranslateFlow's own hidden sheets (history, memory). It is created
+ * hidden on first use when `create` is true, without switching away from the
+ * user's sheet. A sheet with the same name that holds other data is never
+ * written to: null is returned instead.
+ */
+function ownSheet_(name, headers, create, color) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName(name);
+  if (sheet) {
+    if (sheet.getLastRow() === 0) return create ? initOwnSheet_(sheet, headers, color) : null;
+    if (sheet.getMaxColumns() < headers.length) return null;
+    const header = sheet.getRange(1, 1, 1, headers.length).getValues()[0];
+    return header.every((value, i) => String(value) === headers[i]) ? sheet : null;
+  }
+  if (!create) return null;
+  const active = ss.getActiveSheet();
+  sheet = initOwnSheet_(ss.insertSheet(name, ss.getNumSheets()), headers, color);
+  sheet.hideSheet();
+  active.activate();
+  return sheet;
+}
+
+function initOwnSheet_(sheet, headers, color) {
+  sheet.getRange(1, 1, 1, headers.length).setValues([headers])
+    .setFontWeight('bold').setBackground(color).setFontColor('white');
+  sheet.setFrozenRows(1);
+  return sheet;
+}
+
+/** Adds one row per translation to the history sheet (when history is on). */
+function logHistory_(entry) {
+  try {
+    if (!getSettings().enableHistory) return;
+    const lock = LockService.getDocumentLock();
+    if (!lock.tryLock(5000)) return;
+    try {
+      const sheet = ownSheet_(HISTORY_SHEET_NAME, HISTORY_HEADERS, true, '#34a853');
+      if (!sheet) return;
+      sheet.appendRow([new Date(), entry.type, languageName_(entry.source), languageName_(entry.target), entry.cells, entry.characters, entry.from, entry.to, entry.notes]
+        .map(value => toCellInput_(value, false)));
+      sheet.getRange(sheet.getLastRow(), 1).setNumberFormat('yyyy-mm-dd hh:mm');
+    } finally {
+      lock.releaseLock();
+    }
+  } catch (error) {
+    console.warn('TranslateFlow could not update the history: ' + errorMessage_(error));
+  }
+}
+
+/**
+ * The most recent translations, newest first, as plain text (times in the
+ * spreadsheet's time zone).
+ * @param {number=} limit
+ */
+function getTranslationHistory(limit) {
+  const max = clampInt_(limit, 20, 1, 200);
+  const enabled = getSettings().enableHistory;
+  const sheet = ownSheet_(HISTORY_SHEET_NAME, HISTORY_HEADERS, false);
+  if (!sheet || sheet.getLastRow() < 2) return { success: true, history: [], enabled: enabled };
+  const count = Math.min(max, sheet.getLastRow() - 1);
+  const rows = sheet.getRange(sheet.getLastRow() - count + 1, 1, count, HISTORY_HEADERS.length).getValues();
+  const timeZone = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  return {
+    success: true,
+    enabled: enabled,
+    history: rows.reverse().filter(row => row[0] !== '').map(row => ({
+      time: isDate_(row[0]) ? Utilities.formatDate(row[0], timeZone, 'MMM d, yyyy HH:mm') : String(row[0]),
+      type: String(row[1]),
+      from: String(row[2]),
+      to: String(row[3]),
+      cells: Number(row[4]) || 0,
+      characters: Number(row[5]) || 0,
+      source: String(row[6]),
+      output: String(row[7]),
+      notes: String(row[8])
+    }))
+  };
+}
+
+/**
+ * Shows the history sheet (sidebar button).
+ */
+function openHistorySheet() {
+  const sheet = ownSheet_(HISTORY_SHEET_NAME, HISTORY_HEADERS, false);
+  if (!sheet || sheet.getLastRow() < 2) {
+    return {
+      success: false,
+      message: 'No translations have been recorded in this spreadsheet yet.' + (getSettings().enableHistory ? '' : ' History is turned off in Settings.')
+    };
+  }
+  sheet.showSheet();
+  sheet.activate();
+  return { success: true, message: 'Opened the "' + HISTORY_SHEET_NAME + '" sheet.' };
+}
+
+/**
+ * Menu: shows the history sheet.
+ */
+function viewTranslationHistory() {
+  const result = openHistorySheet();
+  if (!result.success) {
+    const ui = SpreadsheetApp.getUi();
+    ui.alert('Translation History', result.message, ui.ButtonSet.OK);
+  }
+}
+
+/**
+ * Clears the recorded history (the header row and the formatting stay). The
+ * sidebar asks for confirmation first.
+ */
+function clearTranslationHistory() {
+  const sheet = ownSheet_(HISTORY_SHEET_NAME, HISTORY_HEADERS, false);
+  if (sheet && sheet.getLastRow() > 1) sheet.getRange(2, 1, sheet.getLastRow() - 1, HISTORY_HEADERS.length).clearContent();
+  return { success: true, message: 'Translation history cleared.' };
+}
+
+// ---------------------------------------------------------------------------
+// Selection and sidebar data
+// ---------------------------------------------------------------------------
+
+/**
+ * Describes the selected cells: how many hold text to translate, formulas and
+ * other values.
+ */
+function getCurrentSelection() {
+  const sheet = SpreadsheetApp.getActiveSheet();
+  const range = sheet.getActiveRange();
+  if (!range) return { success: false, message: 'Select the cells you want to translate.' };
+  const info = {
+    success: true,
+    sheetName: sheet.getName(),
+    range: range.getA1Notation(),
+    totalCells: range.getNumRows() * range.getNumColumns(),
+    textCells: 0,
+    formulaCells: 0,
+    otherCells: 0,
+    sampleText: '',
+    ownSheet: isOwnSheet_(sheet)
+  };
+  const block = dataPart_(sheet, range);
+  if (!block) return info;
+  const values = block.getValues();
+  const formulas = block.getFormulas();
+  values.forEach((row, i) => row.forEach((value, j) => {
+    const kind = cellKind_(value, formulas[i][j]);
+    if (kind === 'text') {
+      info.textCells++;
+      if (!info.sampleText) info.sampleText = truncate_(String(value).trim(), 100);
+    } else if (kind === 'formula') {
+      info.formulaCells++;
+    } else if (kind !== 'blank') {
+      info.otherCells++;
+    }
+  }));
+  return info;
+}
+
+/**
+ * Everything the sidebar needs when it opens, in one call: languages,
+ * settings, the languages used last, the selection, the glossary and the
+ * translation memory statistics.
+ */
+function getSidebarData() {
+  const settings = getSettings();
+  const user = PropertiesService.getUserProperties();
+  return {
+    languages: getSupportedLanguages().languages,
+    settings: settings,
+    sourceLanguage: normalizeLanguage_(user.getProperty('TF_LAST_SOURCE'), true) || settings.defaultSourceLanguage,
+    targetLanguage: normalizeLanguage_(user.getProperty('TF_LAST_TARGET'), false) || settings.defaultTargetLanguage,
+    selection: getCurrentSelection(),
+    glossary: getGlossary(),
+    memory: getTranslationMemoryStats()
+  };
+}
+
+function rememberLanguages_(source, target) {
+  PropertiesService.getUserProperties().setProperties({ TF_LAST_SOURCE: source, TF_LAST_TARGET: target });
+}
+
+// ---------------------------------------------------------------------------
+// Settings (document properties are the only settings store)
+// ---------------------------------------------------------------------------
+
+const SETTING_KEYS = {
+  defaultSourceLanguage: 'TF_DEFAULT_SOURCE_LANGUAGE',
+  defaultTargetLanguage: 'TF_DEFAULT_TARGET_LANGUAGE',
+  outputMode: 'TF_OUTPUT_MODE',
+  preserveFormatting: 'TF_PRESERVE_FORMATTING',
+  enableHistory: 'TF_ENABLE_HISTORY',
+  useGlossary: 'TF_USE_GLOSSARY',
+  useMemory: 'TF_USE_MEMORY'
+};
+
+const DEFAULT_SETTINGS = {
+  defaultSourceLanguage: 'auto',
+  defaultTargetLanguage: 'en',
+  outputMode: 'new_column',
+  preserveFormatting: true,
+  enableHistory: true,
+  useGlossary: true,
+  useMemory: true
+};
+
+function getSettings() {
+  const stored = PropertiesService.getDocumentProperties().getProperties();
+  // Every switch defaults to on for a document that has never been configured.
+  const flag = key => (stored[SETTING_KEYS[key]] === undefined ? DEFAULT_SETTINGS[key] : stored[SETTING_KEYS[key]] === 'true');
+  const mode = stored[SETTING_KEYS.outputMode];
+  return {
+    defaultSourceLanguage: normalizeLanguage_(stored[SETTING_KEYS.defaultSourceLanguage], true) || DEFAULT_SETTINGS.defaultSourceLanguage,
+    defaultTargetLanguage: normalizeLanguage_(stored[SETTING_KEYS.defaultTargetLanguage], false) || DEFAULT_SETTINGS.defaultTargetLanguage,
+    outputMode: Object.prototype.hasOwnProperty.call(OUTPUT_MODES, mode) ? mode : DEFAULT_SETTINGS.outputMode,
+    preserveFormatting: flag('preserveFormatting'),
+    enableHistory: flag('enableHistory'),
+    useGlossary: flag('useGlossary'),
+    useMemory: flag('useMemory')
+  };
+}
+
+/**
+ * Saves settings. Only the settings that are passed change, so the Settings
+ * sidebar and the glossary switches never overwrite each other.
+ */
+function saveSettings(settings) {
+  if (!settings || typeof settings !== 'object') {
+    return { success: false, message: 'No settings were received.' };
+  }
+  const current = getSettings();
+  const source = settings.defaultSourceLanguage === undefined ? current.defaultSourceLanguage : normalizeLanguage_(settings.defaultSourceLanguage, true);
+  if (!source) return { success: false, message: 'Choose a valid default source language.' };
+  const target = settings.defaultTargetLanguage === undefined ? current.defaultTargetLanguage : normalizeLanguage_(settings.defaultTargetLanguage, false);
+  if (!target) return { success: false, message: 'Choose a valid default language to translate into.' };
+  if (source === target) return { success: false, message: 'The default source and target languages must be different.' };
+  const mode = settings.outputMode === undefined ? current.outputMode : String(settings.outputMode);
+  if (!Object.prototype.hasOwnProperty.call(OUTPUT_MODES, mode)) {
+    return { success: false, message: 'Choose where translations go: new columns, in place or a new sheet.' };
+  }
+  const next = {
+    defaultSourceLanguage: source,
+    defaultTargetLanguage: target,
+    outputMode: mode
+  };
+  ['preserveFormatting', 'enableHistory', 'useGlossary', 'useMemory'].forEach(key => {
+    next[key] = typeof settings[key] === 'boolean' ? settings[key] : current[key];
+  });
+  const values = {};
+  Object.keys(SETTING_KEYS).forEach(key => {
+    values[SETTING_KEYS[key]] = String(next[key]);
+  });
+  PropertiesService.getDocumentProperties().setProperties(values);
+  return { success: true, message: 'Settings saved.', settings: next };
+}
+
+/**
+ * Translates text with Google Translate. Works on a single cell or a range;
+ * numbers, dates and cells without words are returned unchanged.
+ *
+ * @param {string|Array<Array<string>>} text The text or range to translate.
+ * @param {string} targetLanguage The language to translate into, such as "es" or "French".
+ * @param {string} [sourceLanguage] The language of the text, or "auto" (the default).
+ * @return The translated text.
+ * @customfunction
+ */
+function TRANSLATE_SHEET(text, targetLanguage, sourceLanguage) {
+  const target = normalizeLanguage_(targetLanguage || 'en', false);
+  if (!target) throw new Error('Unknown target language "' + targetLanguage + '". Use a code such as "es".');
+  const source = normalizeLanguage_(sourceLanguage || 'auto', true);
+  if (!source) throw new Error('Unknown source language "' + sourceLanguage + '". Use a code such as "en" or "auto".');
+  const translateOne = value => (typeof value === 'string' && isTranslatable_(value) && source !== target ? translateText_(value, source, target) : value);
+  return Array.isArray(text) ? text.map(row => row.map(translateOne)) : translateOne(text);
+}
+
+// ---------------------------------------------------------------------------
+// Small utilities
+// ---------------------------------------------------------------------------
+
+/** An error whose message is meant for the user (a validation message, not a bug). */
+function userError_(message) {
+  const error = new Error(message);
+  error.userFacing = true;
+  return error;
+}
+
+function columnLetter_(col) {
+  let letters = '';
+  let n = col;
+  while (n > 0) {
+    const m = (n - 1) % 26;
+    letters = String.fromCharCode(65 + m) + letters;
+    n = Math.floor((n - 1) / 26);
+  }
+  return letters;
+}
+
+function uniqueSheetName_(ss, base) {
+  const clean = truncate_(String(base), 90);
+  let name = clean;
+  let n = 2;
+  while (ss.getSheetByName(name)) name = clean + ' ' + n++;
+  return name;
+}
+
+function plural_(count, singular, pluralForm) {
+  return count + ' ' + (count === 1 ? singular : pluralForm || singular + 's');
+}
+
+function truncate_(text, max) {
+  const value = String(text);
+  return value.length > max ? value.slice(0, max - 1) + '…' : value;
+}
+
+function clampInt_(value, fallback, min, max) {
+  const n = Number(value);
+  if (value === null || value === undefined || value === '' || !isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+function isDate_(value) {
+  return Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime());
+}
+
+function byteLength_(text) {
+  let bytes = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code < 0x80) {
+      bytes += 1;
+    } else if (code < 0x800) {
+      bytes += 2;
+    } else if (code >= 0xD800 && code <= 0xDBFF) {
+      bytes += 4;
+      i++;
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
+}
+
+function errorMessage_(error) {
+  return String(error && error.message ? error.message : error).replace(/^Exception:\s*/, '');
 }

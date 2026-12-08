@@ -49,14 +49,14 @@
       display: flex;
       background-color: #e8f0fe;
       border-radius: 8px;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
       padding: 4px;
-      flex-wrap: wrap;
     }
 
     .tab {
       flex: 1;
-      padding: 8px 4px;
+      min-width: 0;
+      padding: 8px 2px;
       text-align: center;
       background: none;
       border: none;
@@ -66,7 +66,6 @@
       font-weight: 500;
       color: #5f6368;
       transition: all 0.2s ease;
-      min-width: 70px;
     }
 
     .tab.active {
@@ -106,10 +105,12 @@
 
     .form-row .form-group {
       flex: 1;
+      min-width: 0;
       margin-bottom: 0;
     }
 
-    label {
+    label,
+    .label {
       display: block;
       margin-bottom: 4px;
       font-weight: 500;
@@ -193,15 +194,6 @@
       background-color: #e8eaed;
     }
 
-    .btn-success {
-      background-color: #34a853;
-      color: white;
-    }
-
-    .btn-success:hover {
-      background-color: #2d7d32;
-    }
-
     .btn-warning {
       background-color: #fbbc04;
       color: #3c4043;
@@ -211,19 +203,51 @@
       background-color: #f9ab00;
     }
 
-    .btn-info {
-      background-color: #4285f4;
+    .btn-danger {
+      background-color: #d93025;
       color: white;
     }
 
-    .btn-info:hover {
-      background-color: #3367d6;
+    .btn-danger:hover {
+      background-color: #b3261e;
     }
 
     .btn:disabled {
       background-color: #f1f3f4;
       color: #9aa0a6;
       cursor: not-allowed;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-row .btn {
+      width: auto;
+      flex: 1;
+    }
+
+    .btn-small {
+      width: auto;
+      min-height: 28px;
+      padding: 2px 10px;
+      margin: 0;
+      font-size: 12px;
+    }
+
+    .link-btn {
+      background: none;
+      border: none;
+      color: #1a73e8;
+      cursor: pointer;
+      font: inherit;
+      font-size: 12px;
+      padding: 2px 0;
+    }
+
+    .link-btn:hover {
+      text-decoration: underline;
     }
 
     .card {
@@ -244,22 +268,33 @@
       background-color: #e8f0fe;
       padding: 12px;
       border-radius: 6px;
-      font-size: 11px;
-      color: #667eea;
+      font-size: 12px;
+      color: #3c4043;
       margin-bottom: 16px;
       border-left: 3px solid #667eea;
+      word-break: break-word;
+    }
+
+    .selection-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .selection-sample {
+      display: block;
+      margin-top: 4px;
+      color: #5f6368;
+      font-style: italic;
     }
 
     .output-options {
       display: flex;
-      gap: 8px;
+      flex-direction: column;
+      gap: 6px;
       margin: 8px 0;
-      flex-wrap: wrap;
-    }
-
-    .output-option {
-      flex: 1;
-      min-width: 100px;
     }
 
     .output-option input[type="radio"] {
@@ -270,7 +305,7 @@
     .output-option label {
       display: flex;
       align-items: center;
-      font-size: 11px;
+      font-size: 12px;
       cursor: pointer;
       margin: 0;
       padding: 6px 8px;
@@ -280,17 +315,26 @@
       transition: all 0.2s ease;
     }
 
+    .output-option {
+      display: flex;
+      align-items: center;
+    }
+
     .output-option input[type="radio"]:checked + label {
       background-color: #e8f0fe;
       border-color: #667eea;
       color: #667eea;
     }
 
+    .output-option label {
+      flex: 1;
+    }
+
     .checkbox-item {
       display: flex;
       align-items: center;
       gap: 6px;
-      margin: 6px 0;
+      margin: 6px 0 12px;
     }
 
     .checkbox-item input[type="checkbox"] {
@@ -300,6 +344,7 @@
 
     .checkbox-item label {
       font-size: 12px;
+      font-weight: 400;
       margin: 0;
       cursor: pointer;
       color: #333;
@@ -307,9 +352,9 @@
 
     .language-swap {
       display: flex;
-      align-items: center;
+      align-items: flex-end;
       justify-content: center;
-      margin: 8px 0;
+      padding-bottom: 6px;
     }
 
     .swap-btn {
@@ -325,6 +370,12 @@
 
     .swap-btn:hover {
       background-color: #f1f3f4;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: #5f6368;
+      margin: 4px 0 8px;
     }
 
     .translation-result {
@@ -351,15 +402,20 @@
       font-size: 13px;
       color: #333;
       word-wrap: break-word;
+      white-space: pre-wrap;
     }
 
-    .language-detection {
-      background-color: #e8f0fe;
-      padding: 10px;
-      border-radius: 6px;
-      margin: 8px 0;
-      font-size: 11px;
-      color: #667eea;
+    .lang-list {
+      list-style: none;
+      margin-top: 8px;
+      font-size: 12px;
+    }
+
+    .lang-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 3px 0;
+      border-bottom: 1px solid #eceff1;
     }
 
     .history-item {
@@ -369,12 +425,14 @@
       margin: 6px 0;
       box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
       border-left: 3px solid #667eea;
+      word-break: break-word;
     }
 
     .history-header {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 6px;
       margin-bottom: 4px;
     }
 
@@ -391,25 +449,12 @@
     .history-timestamp {
       font-size: 11px;
       color: #999;
+      white-space: nowrap;
     }
 
     .history-text {
       font-size: 11px;
       color: #666;
-      margin: 2px 0;
-    }
-
-    .history-original {
-      background-color: #f8f9fa;
-      padding: 4px 6px;
-      border-radius: 3px;
-      margin: 2px 0;
-    }
-
-    .history-translated {
-      background-color: #e8f5e8;
-      padding: 4px 6px;
-      border-radius: 3px;
       margin: 2px 0;
     }
 
@@ -441,6 +486,7 @@
       border-radius: 6px;
       margin-bottom: 16px;
       font-size: 12px;
+      word-break: break-word;
     }
 
     .alert-success {
@@ -463,18 +509,41 @@
 
     .alert-warning {
       background-color: #fef7e0;
-      color: #f57c00;
+      color: #b06000;
       border: 1px solid #fbdaaa;
+    }
+
+    .confirm {
+      border: 1px solid #f4c7c3;
+      background: #fff8f7;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 16px;
+      font-size: 12px;
+    }
+
+    .confirm-title {
+      font-weight: 600;
+      font-size: 13px;
+      margin-bottom: 4px;
+    }
+
+    .confirm .btn-row {
+      margin-top: 10px;
+    }
+
+    .hidden {
+      display: none !important;
     }
 
     .empty-state {
       text-align: center;
-      padding: 40px 20px;
+      padding: 24px 12px;
       color: #5f6368;
     }
 
     .empty-state-icon {
-      font-size: 48px;
+      font-size: 40px;
       margin-bottom: 12px;
       opacity: 0.5;
     }
@@ -504,28 +573,22 @@
       transition: width 0.3s ease;
     }
 
-    @media (max-width: 420px) {
-      .tabs {
-        flex-wrap: wrap;
-      }
-      
-      .tab {
-        flex-basis: 33%;
-        font-size: 11px;
-        padding: 6px 2px;
-      }
-      
-      .form-row {
-        flex-direction: column;
-      }
-      
-      .output-options {
-        flex-direction: column;
-      }
-      
-      .output-option {
-        min-width: auto;
-      }
+    .progress-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: #666;
+    }
+
+    .footer {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid #e8eaed;
+      font-size: 12px;
+      color: #5f6368;
+      text-align: center;
     }
   </style>
 </head>
@@ -536,22 +599,37 @@
       <p>Smooth Translation for Spreadsheets</p>
     </div>
 
-    <div class="tabs">
-      <button class="tab active" onclick="switchTab('translate')">Translate</button>
-      <button class="tab" onclick="switchTab('text')">Text Mode</button>
-      <button class="tab" onclick="switchTab('glossary')">Glossary</button>
-      <button class="tab" onclick="switchTab('history')">History</button>
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" role="tab" data-tab="translate" onclick="switchTab('translate')">Translate</button>
+      <button type="button" class="tab" role="tab" data-tab="text" onclick="switchTab('text')">Text Mode</button>
+      <button type="button" class="tab" role="tab" data-tab="glossary" onclick="switchTab('glossary')">Glossary</button>
+      <button type="button" class="tab" role="tab" data-tab="history" onclick="switchTab('history')">History</button>
+    </div>
+
+    <div id="alert-area" aria-live="polite"></div>
+
+    <div id="confirm-card" class="confirm hidden" role="alertdialog" aria-labelledby="confirm-title">
+      <div id="confirm-title" class="confirm-title"></div>
+      <div id="confirm-text"></div>
+      <div class="btn-row">
+        <button type="button" id="confirm-cancel" class="btn btn-secondary" onclick="answerConfirm(false)">Cancel</button>
+        <button type="button" id="confirm-ok" class="btn btn-danger" onclick="answerConfirm(true)">Continue</button>
+      </div>
     </div>
 
     <!-- Translate Tab -->
     <div id="translate-tab" class="tab-content active">
-      <div id="selection-info" class="selection-info">
-        <div class="loading">Loading selection info...</div>
+      <div class="selection-info">
+        <div class="selection-head">
+          <strong>Selected cells</strong>
+          <button type="button" class="link-btn" id="refresh-selection" onclick="loadSelectionInfo()">Refresh</button>
+        </div>
+        <div id="selection-info"><div class="loading">Loading selection info...</div></div>
       </div>
 
       <div class="card">
         <h4>Range Translation</h4>
-        
+
         <div class="form-row">
           <div class="form-group">
             <label for="source-language">From</label>
@@ -561,13 +639,13 @@
               </select>
             </div>
           </div>
-          
+
           <div class="language-swap">
-            <button type="button" class="swap-btn" onclick="swapLanguages()" title="Swap languages">
+            <button type="button" class="swap-btn" onclick="swapLanguages()" title="Swap languages" aria-label="Swap languages">
               ⇄
             </button>
           </div>
-          
+
           <div class="form-group">
             <label for="target-language">To</label>
             <div class="language-selector">
@@ -579,48 +657,53 @@
         </div>
 
         <div class="form-group">
-          <label>Output Mode</label>
+          <span class="label">Output Mode</span>
           <div class="output-options">
             <div class="output-option">
-              <input type="radio" id="output-new-column" name="output-mode" value="new_column" checked>
-              <label for="output-new-column">New Column</label>
+              <input type="radio" id="output-new-column" name="output-mode" value="new_column" checked onchange="updateOutputHint()">
+              <label for="output-new-column">New Columns</label>
             </div>
             <div class="output-option">
-              <input type="radio" id="output-replace" name="output-mode" value="replace">
+              <input type="radio" id="output-replace" name="output-mode" value="replace" onchange="updateOutputHint()">
               <label for="output-replace">Replace</label>
             </div>
             <div class="output-option">
-              <input type="radio" id="output-new-sheet" name="output-mode" value="new_sheet">
+              <input type="radio" id="output-new-sheet" name="output-mode" value="new_sheet" onchange="updateOutputHint()">
               <label for="output-new-sheet">New Sheet</label>
             </div>
           </div>
+          <div class="hint" id="output-hint"></div>
         </div>
 
-        <div class="checkbox-item">
+        <div class="checkbox-item" id="preserve-row">
           <input type="checkbox" id="preserve-formatting" checked>
-          <label for="preserve-formatting">Preserve formatting</label>
+          <label for="preserve-formatting">Preserve formatting (cell formats and column widths)</label>
         </div>
 
-        <button class="btn btn-primary" onclick="translateSelection()">
+        <button type="button" class="btn btn-primary act" id="translate-btn" onclick="translateSelection()">
           <span>🌍</span> Translate Selection
         </button>
-        
-        <button class="btn btn-secondary" onclick="detectLanguage()"
-                title="Keyword check for English, Spanish, French, German, Italian and Portuguese only">
-          <span>🔍</span> Guess Language
-        </button>
-        <div style="font-size: 11px; color: #666; margin-top: 4px;">
-          Keyword check covering English, Spanish, French, German, Italian and Portuguese only. For translating, leave the source on "Auto" — Google Translate detects the language itself.
+
+        <div id="translation-progress" class="hidden">
+          <div class="progress-bar">
+            <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+          </div>
+          <div class="progress-row">
+            <span id="progress-text">Preparing translation...</span>
+            <button type="button" class="link-btn" id="stop-btn" onclick="stopTranslation()">Stop</button>
+          </div>
         </div>
+
+        <div class="hint">Only cells with words are translated. Formulas, numbers, dates, email addresses and links are left as they are.</div>
       </div>
 
-      <div id="translation-progress" style="display: none;">
-        <div class="progress-bar">
-          <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
-        </div>
-        <div style="font-size: 11px; color: #666; text-align: center;">
-          <span id="progress-text">Preparing translation...</span>
-        </div>
+      <div class="card">
+        <h4>Detect Language</h4>
+        <button type="button" class="btn btn-secondary act" id="detect-btn" onclick="detectLanguage()">
+          <span>🔍</span> Detect Language
+        </button>
+        <div class="hint">Checks up to 200 selected cells with Google Sheets' DETECTLANGUAGE function. When translating, "Auto-detect" lets Google Translate recognise the language itself.</div>
+        <div id="detect-result"></div>
       </div>
     </div>
 
@@ -628,10 +711,10 @@
     <div id="text-tab" class="tab-content">
       <div class="card">
         <h4>Direct Text Translation</h4>
-        
+
         <div class="form-group">
           <label for="input-text">Text to Translate</label>
-          <textarea id="input-text" placeholder="Enter text to translate..."></textarea>
+          <textarea id="input-text" maxlength="20000" placeholder="Enter text to translate..."></textarea>
         </div>
 
         <div class="form-row">
@@ -643,13 +726,13 @@
               </select>
             </div>
           </div>
-          
+
           <div class="language-swap">
-            <button type="button" class="swap-btn" onclick="swapTextLanguages()" title="Swap languages">
+            <button type="button" class="swap-btn" onclick="swapTextLanguages()" title="Swap languages" aria-label="Swap languages">
               ⇄
             </button>
           </div>
-          
+
           <div class="form-group">
             <label for="text-target-language">To</label>
             <div class="language-selector">
@@ -660,21 +743,15 @@
           </div>
         </div>
 
-        <button class="btn btn-primary" onclick="translateText()">
+        <button type="button" class="btn btn-primary act" id="text-translate-btn" onclick="translateText()">
           <span>🌍</span> Translate Text
         </button>
-        
-        <button class="btn btn-secondary" onclick="clearTextTranslation()">
+
+        <button type="button" class="btn btn-secondary" onclick="clearTextTranslation()">
           <span>🗑️</span> Clear
         </button>
 
-        <div id="text-translation-result" style="display: none;">
-          <!-- Translation result will be displayed here -->
-        </div>
-
-        <div id="language-detection-result" style="display: none;">
-          <!-- Language detection result will be displayed here -->
-        </div>
+        <div id="text-translation-result" class="hidden"></div>
       </div>
     </div>
 
@@ -682,22 +759,22 @@
     <div id="glossary-tab" class="tab-content">
       <div class="card">
         <h4>Do-Not-Translate Glossary</h4>
-        <p style="font-size: 12px; color: #666; margin-bottom: 16px;">
+        <p class="hint">
           Brand names, product names and codes listed here are swapped for a placeholder before the text is sent to Google Translate and swapped back afterwards, so the translator never sees them.
         </p>
 
         <div class="form-group">
           <label for="glossary-term">Term to protect</label>
-          <input type="text" id="glossary-term" placeholder="e.g. Acme Cloud">
+          <input type="text" id="glossary-term" maxlength="100" placeholder="e.g. Acme Cloud">
         </div>
 
-        <button class="btn btn-primary" onclick="addGlossaryTerm()">Add Term</button>
+        <button type="button" class="btn btn-primary act" onclick="addGlossaryTerm()">Add Term</button>
 
-        <div id="glossary-list" style="margin-top: 12px;">
+        <div id="glossary-list">
           <div class="loading">Loading glossary...</div>
         </div>
 
-        <div class="checkbox-group" style="margin-top: 12px;">
+        <div class="checkbox-group">
           <div class="checkbox-item">
             <input type="checkbox" id="use-glossary" checked onchange="saveTranslationPreferences()">
             <label for="use-glossary">Apply the glossary when translating</label>
@@ -707,8 +784,8 @@
 
       <div class="card">
         <h4>Translation Memory</h4>
-        <p style="font-size: 12px; color: #666; margin-bottom: 16px;">
-          Strings already translated for a language pair are reused instead of being sent to Google Translate again.
+        <p class="hint">
+          Strings already translated for a language pair are reused instead of being sent to Google Translate again. They are kept in the hidden "TranslateFlow Memory" sheet (up to 5,000).
         </p>
 
         <div class="checkbox-group">
@@ -718,11 +795,11 @@
           </div>
         </div>
 
-        <div id="memory-stats" style="font-size: 12px; color: #666; margin: 12px 0;">Loading memory statistics...</div>
+        <div id="memory-stats" class="hint">Loading memory statistics...</div>
 
-        <div style="display: flex; gap: 8px;">
-          <button class="btn btn-secondary" onclick="loadMemoryStats()" style="width: auto; flex: 1;">Refresh</button>
-          <button class="btn btn-warning" onclick="clearTranslationMemory()" style="width: auto; flex: 1;">Clear Memory</button>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary act" onclick="loadMemoryStats()">Refresh</button>
+          <button type="button" class="btn btn-warning act" onclick="clearTranslationMemory()">Clear Memory</button>
         </div>
       </div>
     </div>
@@ -731,467 +808,432 @@
     <div id="history-tab" class="tab-content">
       <div class="card">
         <h4>Translation History</h4>
-        <p style="font-size: 12px; color: #666; margin-bottom: 16px;">
-          Recent translations performed in this spreadsheet.
-        </p>
-        
-        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
-          <button class="btn btn-secondary" onclick="loadTranslationHistory()" style="width: auto; flex: 1;">
+        <p class="hint">Recent translations performed in this spreadsheet: languages, number of cells and where they went (not the texts).</p>
+
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary act" onclick="loadTranslationHistory()">
             <span>🔄</span> Refresh
           </button>
-          <button class="btn btn-warning" onclick="clearHistory()" style="width: auto; flex: 1;">
+          <button type="button" class="btn btn-warning act" onclick="clearHistory()">
             <span>🗑️</span> Clear History
           </button>
         </div>
-        
+        <button type="button" class="btn btn-secondary act" onclick="openHistorySheet()">Open history sheet</button>
+
         <div id="history-list">
           <div class="loading">Loading translation history...</div>
         </div>
       </div>
+    </div>
+
+    <div class="footer">
+      <button type="button" class="link-btn" onclick="openSettings()">Settings</button> ·
+      <button type="button" class="link-btn" onclick="openHelp()">Help</button>
     </div>
   </div>
 
   <script>
     let supportedLanguages = {};
     let currentSelection = null;
+    let glossaryTerms = [];
+    let translationRunning = false;
+    let stopRequested = false;
+    let pendingConfirm = null;
+    let busyCount = 0;
+    let alertTimer = null;
+
+    const OUTPUT_HINTS = {
+      new_column: 'New columns are inserted next to the selection, so no data is overwritten.',
+      replace: 'The translations replace the original text (formulas, numbers and dates are not changed). You will be asked to confirm.',
+      new_sheet: 'A new sheet such as "Sheet1 (ES)" gets the translations at the same cell addresses. Existing sheets are never replaced.'
+    };
+
+    function byId(id) {
+      return document.getElementById(id);
+    }
+
+    /** google.script.run with the action buttons disabled while it runs and an error message on failure. */
+    function server(onSuccess, onFailure) {
+      setBusy(1);
+      return google.script.run
+        .withSuccessHandler(function(result) {
+          setBusy(-1);
+          onSuccess(result);
+        })
+        .withFailureHandler(function(error) {
+          setBusy(-1);
+          if (onFailure) onFailure(error);
+          else handleError(error);
+        });
+    }
+
+    function setBusy(delta) {
+      busyCount = Math.max(0, busyCount + delta);
+      document.querySelectorAll('.act').forEach(function(button) {
+        button.disabled = busyCount > 0 || translationRunning;
+      });
+    }
 
     function switchTab(tabName) {
-      document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
-      document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
-      
-      document.querySelector(`[onclick="switchTab('${tabName}')"]`).classList.add('active');
-      document.getElementById(`${tabName}-tab`).classList.add('active');
-      
+      document.querySelectorAll('.tab').forEach(function(tab) {
+        tab.classList.toggle('active', tab.dataset.tab === tabName);
+        tab.setAttribute('aria-selected', tab.dataset.tab === tabName ? 'true' : 'false');
+      });
+      document.querySelectorAll('.tab-content').forEach(function(content) {
+        content.classList.toggle('active', content.id === tabName + '-tab');
+      });
+
       if (tabName === 'translate') {
         loadSelectionInfo();
+      } else if (tabName === 'glossary') {
+        loadGlossary();
+        loadMemoryStats();
       } else if (tabName === 'history') {
         loadTranslationHistory();
       }
     }
 
+    // --- Selection ---
+
     function loadSelectionInfo() {
-      document.getElementById('selection-info').innerHTML = '<div class="loading">Loading selection info...</div>';
-      
-      google.script.run
-        .withSuccessHandler(displaySelectionInfo)
-        .withFailureHandler(handleError)
-        .getCurrentSelection();
+      if (translationRunning) return;
+      server(displaySelectionInfo, function(error) {
+        byId('selection-info').textContent = errorText(error);
+      }).getCurrentSelection();
     }
 
     function displaySelectionInfo(result) {
-      if (!result.success) {
-        document.getElementById('selection-info').innerHTML = '<span style="color: #d93025;">Unable to load selection info</span>';
+      currentSelection = result;
+      const box = byId('selection-info');
+      if (!result || !result.success) {
+        box.textContent = result ? result.message : 'Unable to load selection info';
         return;
       }
 
-      currentSelection = result;
-      
-      const infoHtml = `
-        <strong>Current Selection:</strong> ${escapeHtml(result.sheetName)}!${escapeHtml(result.range)}<br>
-        <strong>Cells:</strong> ${escapeHtml(result.totalCells)} total (${escapeHtml(result.textCells)} with text)<br>
-        ${result.sampleText ? `<strong>Sample:</strong> "${escapeHtml(result.sampleText)}${result.sampleText.length >= 100 ? '...' : ''}"` : ''}
-      `;
-      
-      document.getElementById('selection-info').innerHTML = infoHtml;
+      const other = [];
+      if (result.formulaCells) other.push(plural(result.formulaCells, 'formula'));
+      if (result.otherCells) other.push(result.otherCells + ' other');
+      let html = '<strong>' + escapeHtml(result.sheetName + '!' + result.range) + '</strong>: ' +
+        escapeHtml(plural(result.textCells, 'cell')) + ' with text' +
+        (other.length ? ' (' + escapeHtml(other.join(', ')) + ' left as they are)' : '');
+      if (result.ownSheet) {
+        html += '<span class="selection-sample">This is one of TranslateFlow\'s own sheets; switch to the sheet you want to translate.</span>';
+      } else if (result.sampleText) {
+        html += '<span class="selection-sample">"' + escapeHtml(result.sampleText) + '"</span>';
+      } else {
+        html += '<span class="selection-sample">Select the cells you want to translate, then click Refresh.</span>';
+      }
+      box.innerHTML = html;
     }
 
-    function loadSupportedLanguages() {
-      google.script.run
-        .withSuccessHandler(populateLanguageSelectors)
-        .withFailureHandler(handleError)
-        .getSupportedLanguages();
-    }
+    // --- Languages and defaults ---
 
-    function populateLanguageSelectors(result) {
-      if (!result.success) return;
-      
-      supportedLanguages = result.languages;
-      
-      const selectors = [
-        'source-language',
-        'target-language', 
-        'text-source-language',
-        'text-target-language'
-      ];
-      
-      selectors.forEach(selectorId => {
-        const select = document.getElementById(selectorId);
-        if (select) {
-          const currentValue = select.value;
-          select.innerHTML = '';
-          
-          Object.entries(supportedLanguages).forEach(([code, name]) => {
-            const option = document.createElement('option');
-            option.value = code;
-            option.textContent = name;
-            select.appendChild(option);
-          });
-          
-          // Restore previous value or set default
-          if (currentValue && supportedLanguages[currentValue]) {
-            select.value = currentValue;
-          } else {
-            if (selectorId.includes('source')) {
-              select.value = 'auto';
-            } else {
-              select.value = 'en';
-            }
-          }
-        }
+    function populateLanguageSelectors(languages, sourceLanguage, targetLanguage) {
+      supportedLanguages = languages || {};
+      [['source-language', true, sourceLanguage], ['text-source-language', true, sourceLanguage],
+       ['target-language', false, targetLanguage], ['text-target-language', false, targetLanguage]].forEach(function(entry) {
+        const select = byId(entry[0]);
+        select.innerHTML = '';
+        Object.keys(supportedLanguages).forEach(function(code) {
+          if (code === 'auto' && !entry[1]) return;
+          const option = document.createElement('option');
+          option.value = code;
+          option.textContent = supportedLanguages[code];
+          select.appendChild(option);
+        });
+        select.value = entry[2];
+        if (select.value !== entry[2]) select.value = entry[1] ? 'auto' : 'en';
       });
-
-      loadDefaultSettings();
-    }
-
-    function loadDefaultSettings() {
-      google.script.run
-        .withSuccessHandler(applyDefaultSettings)
-        .withFailureHandler(function(error) {
-          console.error('Failed to load default settings:', error);
-        })
-        .getSettings();
     }
 
     function applyDefaultSettings(settings) {
       if (!settings) return;
-
-      [['source-language', settings.defaultSourceLanguage],
-       ['text-source-language', settings.defaultSourceLanguage],
-       ['target-language', settings.defaultTargetLanguage],
-       ['text-target-language', settings.defaultTargetLanguage]].forEach(function(pair) {
-        const select = document.getElementById(pair[0]);
-        if (select && pair[1] && supportedLanguages[pair[1]]) {
-          select.value = pair[1];
-        }
-      });
-
       const outputRadio = document.querySelector('input[name="output-mode"][value="' + settings.outputMode + '"]');
       if (outputRadio) outputRadio.checked = true;
+      byId('preserve-formatting').checked = !!settings.preserveFormatting;
+      byId('use-glossary').checked = settings.useGlossary !== false;
+      byId('use-memory').checked = settings.useMemory !== false;
+      updateOutputHint();
+    }
 
-      document.getElementById('preserve-formatting').checked = !!settings.preserveFormatting;
+    function selectedOutputMode() {
+      const checked = document.querySelector('input[name="output-mode"]:checked');
+      return checked ? checked.value : 'new_column';
+    }
+
+    function updateOutputHint() {
+      const mode = selectedOutputMode();
+      byId('output-hint').textContent = OUTPUT_HINTS[mode] || '';
+      byId('preserve-row').classList.toggle('hidden', mode === 'replace');
+    }
+
+    function swap(sourceId, targetId) {
+      const sourceSelect = byId(sourceId);
+      const targetSelect = byId(targetId);
+      if (sourceSelect.value === 'auto') {
+        showAlert('Choose a source language instead of Auto-detect to swap the languages.', 'info');
+        return;
+      }
+      const sourceValue = sourceSelect.value;
+      sourceSelect.value = targetSelect.value;
+      targetSelect.value = sourceValue;
     }
 
     function swapLanguages() {
-      const sourceSelect = document.getElementById('source-language');
-      const targetSelect = document.getElementById('target-language');
-      
-      const sourceValue = sourceSelect.value;
-      const targetValue = targetSelect.value;
-      
-      if (sourceValue !== 'auto') {
-        sourceSelect.value = targetValue;
-        targetSelect.value = sourceValue;
-      }
+      swap('source-language', 'target-language');
     }
 
     function swapTextLanguages() {
-      const sourceSelect = document.getElementById('text-source-language');
-      const targetSelect = document.getElementById('text-target-language');
-      
-      const sourceValue = sourceSelect.value;
-      const targetValue = targetSelect.value;
-      
-      if (sourceValue !== 'auto') {
-        sourceSelect.value = targetValue;
-        targetSelect.value = sourceValue;
-      }
+      swap('text-source-language', 'text-target-language');
     }
 
-    // Must match TF_MAX_CELLS in Code.gs — the server refuses larger runs.
-    const MAX_TRANSLATE_CELLS = 2000;
+    // --- Translating cells ---
 
     function translateSelection() {
-      if (!currentSelection || currentSelection.textCells === 0) {
-        showAlert('Please select a range with text to translate.', 'warning');
-        return;
-      }
-
-      if (currentSelection.textCells > MAX_TRANSLATE_CELLS) {
-        showAlert(`That selection has ${currentSelection.textCells} cells with text. TranslateFlow translates at most ${MAX_TRANSLATE_CELLS} cells per run to stay inside the Google Translate quota and the 6-minute script limit. Select a smaller range.`, 'warning');
-        return;
-      }
-
-      const translationData = {
-        sourceLanguage: document.getElementById('source-language').value,
-        targetLanguage: document.getElementById('target-language').value,
-        sourceRange: currentSelection.range,
-        outputMode: document.querySelector('input[name="output-mode"]:checked').value,
-        preserveFormatting: document.getElementById('preserve-formatting').checked,
-        sheetName: currentSelection.sheetName
+      const options = {
+        sourceLanguage: byId('source-language').value,
+        targetLanguage: byId('target-language').value,
+        outputMode: selectedOutputMode(),
+        preserveFormatting: byId('preserve-formatting').checked
       };
 
-      if (translationData.sourceLanguage === translationData.targetLanguage && translationData.sourceLanguage !== 'auto') {
+      if (options.sourceLanguage === options.targetLanguage) {
         showAlert('Source and target languages cannot be the same.', 'warning');
         return;
       }
 
-      const btn = event.target;
-      const originalText = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<span>🔄</span> Translating...';
-      
-      // Show progress
-      document.getElementById('translation-progress').style.display = 'block';
-      updateProgress(0, 'Starting translation...');
-
-      google.script.run
-        .withSuccessHandler(function(result) {
-          updateProgress(100, 'Translation complete!');
-          
-          if (result.success) {
-            showAlert(result.message, result.failedCount ? 'warning' : 'success');
-            loadSelectionInfo(); // Refresh selection info
-          } else {
-            showAlert(result.message, 'error');
-          }
-          
-          btn.disabled = false;
-          btn.innerHTML = originalText;
-          
-          setTimeout(() => {
-            document.getElementById('translation-progress').style.display = 'none';
-          }, 2000);
-        })
-        .withFailureHandler(function(error) {
-          handleError(error);
-          btn.disabled = false;
-          btn.innerHTML = originalText;
-          document.getElementById('translation-progress').style.display = 'none';
-        })
-        .translateRange(translationData);
+      if (options.outputMode === 'replace') {
+        const where = currentSelection && currentSelection.success ? currentSelection.sheetName + '!' + currentSelection.range : 'the selected cells';
+        askConfirm('Replace the original text?', 'The translations will overwrite the text in ' + where +
+          '. Formulas, numbers and dates are not changed. Edit > Undo or File > Version history can bring the original back.', function() {
+          startTranslation(options);
+        });
+        return;
+      }
+      startTranslation(options);
     }
 
+    function startTranslation(options) {
+      hideConfirm();
+      translationRunning = true;
+      stopRequested = false;
+      setBusy(0);
+      clearAlert();
+      updateProgress(0, 0, 'Starting translation...');
+      google.script.run
+        .withSuccessHandler(handleChunk)
+        .withFailureHandler(function(error) {
+          finishTranslation(errorText(error), 'error');
+        })
+        .translateSelection(options);
+    }
+
+    function handleChunk(result) {
+      if (!result || !result.success) {
+        finishTranslation(result ? result.message : 'The translation could not be started.', 'error');
+        return;
+      }
+      updateProgress(result.job.next, result.totalCells, result.message);
+      if (result.done) {
+        const problem = result.failedCount > 0 || !!result.job.stopped || /intact|without glossary/.test(result.message);
+        finishTranslation(result.message, problem ? 'warning' : 'success');
+        return;
+      }
+      if (stopRequested) {
+        finishTranslation('Stopped after ' + result.job.next + ' of ' + result.totalCells + ' cells. The cells already translated are kept.', 'info');
+        return;
+      }
+      setTimeout(function() {
+        google.script.run
+          .withSuccessHandler(handleChunk)
+          .withFailureHandler(function(error) {
+            finishTranslation(errorText(error), 'error');
+          })
+          .continueTranslation(result.job);
+      }, result.retryAfterMs || 0);
+    }
+
+    function stopTranslation() {
+      stopRequested = true;
+      byId('progress-text').textContent = 'Stopping after the current batch...';
+    }
+
+    function finishTranslation(message, type) {
+      translationRunning = false;
+      setBusy(0);
+      byId('translation-progress').classList.add('hidden');
+      showAlert(message, type);
+      loadSelectionInfo();
+      loadMemoryStats();
+      if (byId('history-tab').classList.contains('active')) loadTranslationHistory();
+    }
+
+    function updateProgress(done, total, text) {
+      byId('translation-progress').classList.remove('hidden');
+      byId('progress-fill').style.width = (total ? Math.round(done * 100 / total) : 0) + '%';
+      byId('progress-text').textContent = text;
+    }
+
+    // --- Text mode ---
+
     function translateText() {
-      const inputText = document.getElementById('input-text').value.trim();
-      
+      const inputText = byId('input-text').value.trim();
+
       if (!inputText) {
         showAlert('Please enter text to translate.', 'warning');
         return;
       }
 
-      const sourceLanguage = document.getElementById('text-source-language').value;
-      const targetLanguage = document.getElementById('text-target-language').value;
+      const sourceLanguage = byId('text-source-language').value;
+      const targetLanguage = byId('text-target-language').value;
 
-      if (sourceLanguage === targetLanguage && sourceLanguage !== 'auto') {
+      if (sourceLanguage === targetLanguage) {
         showAlert('Source and target languages cannot be the same.', 'warning');
         return;
       }
 
-      const btn = event.target;
-      const originalText = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<span>🔄</span> Translating...';
-
-      google.script.run
-        .withSuccessHandler(function(result) {
-          displayTextTranslationResult(result);
-          btn.disabled = false;
-          btn.innerHTML = originalText;
-        })
-        .withFailureHandler(function(error) {
-          handleError(error);
-          btn.disabled = false;
-          btn.innerHTML = originalText;
-        })
-        .translateText(inputText, sourceLanguage, targetLanguage);
+      const resultDiv = byId('text-translation-result');
+      resultDiv.innerHTML = '<div class="loading">Translating...</div>';
+      resultDiv.classList.remove('hidden');
+      server(displayTextTranslationResult, function(error) {
+        displayTextTranslationResult({ success: false, message: errorText(error) });
+      }).translateText(inputText, sourceLanguage, targetLanguage);
     }
 
     function displayTextTranslationResult(result) {
-      const resultDiv = document.getElementById('text-translation-result');
-      
-      if (!result.success) {
-        resultDiv.innerHTML = `<div class="translation-result error">
-          <div class="result-header">Translation Error</div>
-          <div class="result-text">${escapeHtml(result.message)}</div>
-        </div>`;
-        resultDiv.style.display = 'block';
+      const resultDiv = byId('text-translation-result');
+
+      if (!result || !result.success) {
+        resultDiv.innerHTML = '<div class="translation-result error">' +
+          '<div class="result-header">Translation Error</div>' +
+          '<div class="result-text">' + escapeHtml(result ? result.message : 'No result') + '</div></div>';
+        resultDiv.classList.remove('hidden');
         return;
       }
-
-      const sourceLangName = supportedLanguages[result.sourceLanguage] || result.sourceLanguage.toUpperCase();
-      const targetLangName = supportedLanguages[result.targetLanguage] || result.targetLanguage.toUpperCase();
-
-      let resultHtml = `
-        <div class="translation-result">
-          <div class="result-header">${escapeHtml(sourceLangName)} → ${escapeHtml(targetLangName)}</div>
-          <div class="result-text">${escapeHtml(result.translatedText)}</div>
-        </div>
-      `;
 
       if (result.skipped) {
-        resultHtml = `
-          <div class="translation-result">
-            <div class="result-header">No translation needed</div>
-            <div class="result-text">Source and target languages are the same.</div>
-          </div>
-        `;
+        resultDiv.innerHTML = '<div class="translation-result">' +
+          '<div class="result-header">No translation needed</div>' +
+          '<div class="result-text">Source and target languages are the same.</div></div>';
+      } else {
+        resultDiv.innerHTML = '<div class="translation-result">' +
+          '<div class="result-header">' + escapeHtml(result.sourceName + ' → ' + result.targetName) + '</div>' +
+          '<div class="result-text" id="text-output">' + escapeHtml(result.translatedText) + '</div>' +
+          (result.glossaryTerms ? '<div class="hint">' + escapeHtml(plural(result.glossaryTerms, 'glossary term') + ' kept unchanged' +
+            (result.glossaryMissing ? '; ' + result.glossaryMissing + ' did not come back intact' : '') + '.') + '</div>' : '') +
+          '</div>';
       }
-
-      resultDiv.innerHTML = resultHtml;
-      resultDiv.style.display = 'block';
-    }
-
-    function detectLanguage() {
-      if (!currentSelection || currentSelection.textCells === 0) {
-        showAlert('Please select a range with text to analyze.', 'warning');
-        return;
-      }
-
-      const btn = event.target;
-      const originalText = btn.innerHTML;
-      btn.disabled = true;
-      btn.innerHTML = '<span>🔍</span> Checking...';
-
-      google.script.run
-        .withSuccessHandler(function() {
-          showAlert('Keyword check finished — see the dialog for results.', 'info');
-          btn.disabled = false;
-          btn.innerHTML = originalText;
-        })
-        .withFailureHandler(function(error) {
-          handleError(error);
-          btn.disabled = false;
-          btn.innerHTML = originalText;
-        })
-        .autoDetectLanguage();
+      resultDiv.classList.remove('hidden');
     }
 
     function clearTextTranslation() {
-      document.getElementById('input-text').value = '';
-      document.getElementById('text-translation-result').style.display = 'none';
-      document.getElementById('language-detection-result').style.display = 'none';
+      byId('input-text').value = '';
+      byId('text-translation-result').classList.add('hidden');
+      byId('text-translation-result').innerHTML = '';
     }
 
+    // --- Detect language ---
+
+    function detectLanguage() {
+      const box = byId('detect-result');
+      box.innerHTML = '<div class="loading">Checking...</div>';
+      server(function(result) {
+        if (!result.success || !result.languages.length) {
+          box.innerHTML = '<div class="alert alert-warning">' + escapeHtml(result.message) + '</div>';
+          return;
+        }
+        box.innerHTML = '<div class="hint">' + escapeHtml('Checked ' + plural(result.checked, 'cell') + ' in ' + result.range +
+          (result.checked < result.totalText ? ' (of ' + result.totalText + ' with text)' : '') + '.') + '</div>' +
+          '<ul class="lang-list">' + result.languages.map(function(language) {
+            return '<li><span>' + escapeHtml(language.name) + '</span><span>' + escapeHtml(plural(language.count, 'cell') + ' · ' + language.percent + '%') + '</span></li>';
+          }).join('') +
+          (result.undetected ? '<li><span>Not detected</span><span>' + escapeHtml(plural(result.undetected, 'cell')) + '</span></li>' : '') + '</ul>';
+      }, function(error) {
+        box.innerHTML = '<div class="alert alert-error">' + escapeHtml(errorText(error)) + '</div>';
+      }).detectSelectionLanguages();
+    }
+
+    // --- History ---
+
     function loadTranslationHistory() {
-      document.getElementById('history-list').innerHTML = '<div class="loading">Loading translation history...</div>';
-      
-      google.script.run
-        .withSuccessHandler(displayTranslationHistory)
-        .withFailureHandler(handleError)
-        .getTranslationHistory(20);
+      byId('history-list').innerHTML = '<div class="loading">Loading translation history...</div>';
+      server(displayTranslationHistory).getTranslationHistory(20);
     }
 
     function displayTranslationHistory(result) {
-      if (!result.success) {
-        document.getElementById('history-list').innerHTML = '<div class="empty-state-text">Failed to load translation history</div>';
+      const box = byId('history-list');
+      if (!result || !result.success) {
+        box.innerHTML = '<div class="empty-state-text">Failed to load translation history</div>';
         return;
       }
 
       if (result.history.length === 0) {
-        document.getElementById('history-list').innerHTML = `
-          <div class="empty-state">
-            <div class="empty-state-icon">📚</div>
-            <div class="empty-state-text">No Translation History</div>
-            <div class="empty-state-subtext">Your translation history will appear here</div>
-          </div>
-        `;
+        box.innerHTML = '<div class="empty-state">' +
+          '<div class="empty-state-icon">📚</div>' +
+          '<div class="empty-state-text">No Translation History</div>' +
+          '<div class="empty-state-subtext">' + (result.enabled ? 'Your translations will appear here.' : 'History is turned off in Settings.') + '</div>' +
+          '</div>';
         return;
       }
 
-      let historyHtml = '';
-      result.history.forEach(entry => {
-        const timestamp = new Date(entry.timestamp).toLocaleString();
-        const sourceLang = supportedLanguages[entry.sourcelanguage] || entry.sourcelanguage.toUpperCase();
-        const targetLang = supportedLanguages[entry.targetlanguage] || entry.targetlanguage.toUpperCase();
-        
-        historyHtml += `
-          <div class="history-item">
-            <div class="history-header">
-              <div class="history-languages">${escapeHtml(sourceLang)} → ${escapeHtml(targetLang)}</div>
-              <div class="history-timestamp">${escapeHtml(timestamp)}</div>
-            </div>
-            <div class="history-original">${escapeHtml(entry.originaltext.substring(0, 100))}${entry.originaltext.length > 100 ? '...' : ''}</div>
-            <div class="history-translated">${escapeHtml(entry.translatedtext.substring(0, 100))}${entry.translatedtext.length > 100 ? '...' : ''}</div>
-          </div>
-        `;
-      });
-
-      document.getElementById('history-list').innerHTML = historyHtml;
+      box.innerHTML = result.history.map(function(entry) {
+        return '<div class="history-item">' +
+          '<div class="history-header">' +
+            '<div class="history-languages">' + escapeHtml(entry.from + ' → ' + entry.to) + '</div>' +
+            '<div class="history-timestamp">' + escapeHtml(entry.time) + '</div>' +
+          '</div>' +
+          '<div class="history-text">' + escapeHtml(entry.type + ': ' + plural(entry.cells, 'cell') + ', ' + entry.characters + ' characters sent') + '</div>' +
+          '<div class="history-text">' + escapeHtml(entry.source + ' → ' + entry.output) + '</div>' +
+          (entry.notes ? '<div class="history-text">' + escapeHtml(entry.notes) + '</div>' : '') +
+          '</div>';
+      }).join('');
     }
 
     function clearHistory() {
-      if (!confirm('Are you sure you want to clear all translation history? This action cannot be undone.')) {
-        return;
-      }
-
-      google.script.run
-        .withSuccessHandler(function() {
-          showAlert('Translation history cleared successfully.', 'success');
+      askConfirm('Clear the history?', 'Remove all entries from the translation history of this spreadsheet? Your translations stay in the sheets.', function() {
+        server(function(result) {
+          showAlert(result.message, 'success');
           loadTranslationHistory();
-        })
-        .withFailureHandler(handleError)
-        .clearTranslationHistory();
-    }
-
-    function updateProgress(percentage, text) {
-      document.getElementById('progress-fill').style.width = percentage + '%';
-      document.getElementById('progress-text').textContent = text;
-    }
-
-    // Utility functions
-    function escapeHtml(text) {
-      return String(text == null ? '' : text).replace(/[&<>"']/g, function(c) {
-        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        }).clearTranslationHistory();
       });
     }
 
-    function showAlert(message, type) {
-      const alertDiv = document.createElement('div');
-      alertDiv.className = `alert alert-${type}`;
-      alertDiv.textContent = message;
-      
-      const container = document.querySelector('.container');
-      container.insertBefore(alertDiv, container.firstChild.nextSibling);
-      
-      setTimeout(() => {
-        if (alertDiv.parentNode) {
-          alertDiv.parentNode.removeChild(alertDiv);
-        }
-      }, 5000);
-    }
-
-    function handleError(error) {
-      console.error('Error:', error);
-      showAlert('An error occurred: ' + error.toString(), 'error');
+    function openHistorySheet() {
+      server(function(result) {
+        showAlert(result.message, result.success ? 'success' : 'info');
+      }).openHistorySheet();
     }
 
     // --- Glossary ---
 
     function loadGlossary() {
-      google.script.run
-        .withSuccessHandler(renderGlossary)
-        .withFailureHandler(handleError)
-        .getGlossary();
+      server(renderGlossary).getGlossary();
     }
 
     function renderGlossary(result) {
-      const container = document.getElementById('glossary-list');
+      const container = byId('glossary-list');
 
       if (!result || !result.success) {
         container.innerHTML = '<div class="empty-state">Could not load the glossary.</div>';
         return;
       }
 
-      if (!result.terms || result.terms.length === 0) {
+      glossaryTerms = result.terms || [];
+      if (glossaryTerms.length === 0) {
         container.innerHTML = '<div class="empty-state">No protected terms yet. Anything you add here survives translation unchanged.</div>';
         return;
       }
 
-      container.innerHTML = result.terms.map(function (term) {
-        return `
-          <div class="history-item">
-            <div class="history-header">
-              <span>${escapeHtml(term)}</span>
-              <button class="btn btn-warning" style="width: auto; padding: 2px 8px;"
-                onclick="removeGlossaryTerm(decodeURIComponent('${encodeURIComponent(term)}'))">Remove</button>
-            </div>
-          </div>
-        `;
+      container.innerHTML = glossaryTerms.map(function(term, index) {
+        return '<div class="history-item"><div class="history-header">' +
+          '<span>' + escapeHtml(term) + '</span>' +
+          '<button type="button" class="btn btn-warning btn-small act" data-remove-index="' + index + '" aria-label="Remove ' + escapeHtml(term) + '">Remove</button>' +
+          '</div></div>';
       }).join('');
     }
 
     function addGlossaryTerm() {
-      const input = document.getElementById('glossary-term');
+      const input = byId('glossary-term');
       const term = input.value.trim();
 
       if (!term) {
@@ -1199,103 +1241,159 @@
         return;
       }
 
-      google.script.run
-        .withSuccessHandler(function (result) {
-          showAlert(result.message, result.success ? 'success' : 'warning');
-          input.value = '';
-          loadGlossary();
-        })
-        .withFailureHandler(handleError)
-        .addGlossaryTerm(term);
+      server(function(result) {
+        showAlert(result.message, result.success ? 'success' : 'warning');
+        if (result.success) input.value = '';
+        loadGlossary();
+      }).addGlossaryTerm(term);
     }
 
     function removeGlossaryTerm(term) {
-      google.script.run
-        .withSuccessHandler(function (result) {
-          showAlert(result.message, result.success ? 'success' : 'warning');
-          loadGlossary();
-        })
-        .withFailureHandler(handleError)
-        .removeGlossaryTerm(term);
+      server(function(result) {
+        showAlert(result.message, result.success ? 'success' : 'warning');
+        loadGlossary();
+      }).removeGlossaryTerm(term);
     }
 
     // --- Translation memory ---
 
     function loadMemoryStats() {
-      const container = document.getElementById('memory-stats');
-      container.textContent = 'Loading memory statistics...';
+      server(renderMemoryStats, function(error) {
+        byId('memory-stats').textContent = errorText(error);
+      }).getTranslationMemoryStats();
+    }
 
-      google.script.run
-        .withSuccessHandler(function (result) {
-          if (!result || !result.success) {
-            container.textContent = 'Could not read the translation memory.';
-            return;
-          }
-          if (result.entries === 0) {
-            container.textContent = 'Nothing remembered yet.';
-            return;
-          }
-          const pairs = result.pairs.map(function (p) { return p.pair + ' (' + p.count + ')'; }).join(', ');
-          container.textContent = result.entries + ' remembered translation(s): ' + pairs;
-        })
-        .withFailureHandler(handleError)
-        .getTranslationMemoryStats();
+    function renderMemoryStats(result) {
+      const container = byId('memory-stats');
+      if (!result || !result.success) {
+        container.textContent = 'Could not read the translation memory.';
+        return;
+      }
+      if (result.entries === 0) {
+        container.textContent = 'Nothing remembered yet.';
+        return;
+      }
+      const pairs = result.pairs.map(function(p) { return p.pair + ' (' + p.count + ')'; }).join(', ');
+      container.textContent = result.entries + ' remembered translation(s): ' + pairs;
     }
 
     function clearTranslationMemory() {
-      if (!confirm('Clear every remembered translation? Future runs will re-translate those strings.')) {
-        return;
-      }
-
-      google.script.run
-        .withSuccessHandler(function (result) {
+      askConfirm('Clear the translation memory?', 'Clear every remembered translation? Future runs will send those strings to Google Translate again.', function() {
+        server(function(result) {
           showAlert(result.message, result.success ? 'success' : 'error');
           loadMemoryStats();
-        })
-        .withFailureHandler(handleError)
-        .clearTranslationMemory();
+        }).clearTranslationMemory();
+      });
     }
 
     // --- Preferences shared by the glossary and the memory ---
 
-    function loadTranslationPreferences() {
-      google.script.run
-        .withSuccessHandler(function (settings) {
-          if (!settings) return;
-          document.getElementById('use-glossary').checked = settings.useGlossary !== false;
-          document.getElementById('use-memory').checked = settings.useMemory !== false;
-        })
-        .withFailureHandler(handleError)
-        .getSettings();
-    }
-
     function saveTranslationPreferences() {
-      google.script.run
-        .withSuccessHandler(function (settings) {
-          const payload = Object.assign({}, settings || {}, {
-            useGlossary: document.getElementById('use-glossary').checked,
-            useMemory: document.getElementById('use-memory').checked
-          });
-
-          google.script.run
-            .withSuccessHandler(function (result) {
-              showAlert(result.message, result.success ? 'success' : 'error');
-            })
-            .withFailureHandler(handleError)
-            .saveSettings(payload);
-        })
-        .withFailureHandler(handleError)
-        .getSettings();
+      server(function(result) {
+        showAlert(result.success ? 'Preference saved.' : result.message, result.success ? 'success' : 'error');
+      }).saveSettings({
+        useGlossary: byId('use-glossary').checked,
+        useMemory: byId('use-memory').checked
+      });
     }
 
-    // Initialize the interface when page loads
-    document.addEventListener('DOMContentLoaded', function() {
-      loadSupportedLanguages();
-      loadSelectionInfo();
-      loadGlossary();
-      loadMemoryStats();
-      loadTranslationPreferences();
+    // --- Settings and help ---
+
+    function openSettings() {
+      server(function() {}).openSettings();
+    }
+
+    function openHelp() {
+      server(function() {}).openHelp();
+    }
+
+    // --- Confirmation card ---
+
+    function askConfirm(title, text, onOk) {
+      pendingConfirm = onOk;
+      byId('confirm-title').textContent = title;
+      byId('confirm-text').textContent = text;
+      byId('confirm-card').classList.remove('hidden');
+      byId('confirm-card').scrollIntoView({ block: 'nearest' });
+    }
+
+    function hideConfirm() {
+      pendingConfirm = null;
+      byId('confirm-card').classList.add('hidden');
+    }
+
+    function answerConfirm(ok) {
+      const action = pendingConfirm;
+      hideConfirm();
+      if (ok && action) action();
+      else if (!ok) showAlert('Cancelled. Nothing was changed.', 'info');
+    }
+
+    // --- Utility functions ---
+
+    function escapeHtml(text) {
+      return String(text == null ? '' : text).replace(/[&<>"']/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    function plural(count, word) {
+      return count + ' ' + word + (count === 1 ? '' : 's');
+    }
+
+    function errorText(error) {
+      return error && error.message ? error.message : String(error);
+    }
+
+    function clearAlert() {
+      clearTimeout(alertTimer);
+      byId('alert-area').innerHTML = '';
+    }
+
+    /** One message at a time; successes fade after a few seconds, warnings and errors stay. */
+    function showAlert(message, type) {
+      clearAlert();
+      const alertDiv = document.createElement('div');
+      alertDiv.className = 'alert alert-' + type;
+      alertDiv.setAttribute('role', type === 'error' ? 'alert' : 'status');
+      alertDiv.textContent = message;
+      byId('alert-area').appendChild(alertDiv);
+      if (type === 'success' || type === 'info') {
+        alertTimer = setTimeout(clearAlert, 8000);
+      }
+    }
+
+    function handleError(error) {
+      console.warn('TranslateFlow:', errorText(error));
+      showAlert(errorText(error), 'error');
+    }
+
+    // Initialize the interface when the page loads
+    byId('glossary-list').addEventListener('click', function(event) {
+      const button = event.target.closest('[data-remove-index]');
+      if (!button) return;
+      const term = glossaryTerms[Number(button.getAttribute('data-remove-index'))];
+      if (term !== undefined) removeGlossaryTerm(term);
     });
+
+    byId('glossary-term').addEventListener('keydown', function(event) {
+      if (event.key === 'Enter') addGlossaryTerm();
+    });
+
+    window.addEventListener('focus', function() {
+      if (byId('translate-tab').classList.contains('active')) loadSelectionInfo();
+    });
+
+    updateOutputHint();
+    server(function(data) {
+      populateLanguageSelectors(data.languages, data.sourceLanguage, data.targetLanguage);
+      applyDefaultSettings(data.settings);
+      displaySelectionInfo(data.selection);
+      renderGlossary(data.glossary);
+      renderMemoryStats(data.memory);
+    }, function(error) {
+      byId('selection-info').textContent = 'TranslateFlow could not load: ' + errorText(error);
+    }).getSidebarData();
   </script>
 </body>
 </html>

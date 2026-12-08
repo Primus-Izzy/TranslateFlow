@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <title>TranslateFlow Help</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #333;
+      margin: 0;
+      padding: 0 18px 16px;
+    }
+
+    h2 {
+      font-size: 15px;
+      margin: 16px 0 6px;
+      color: #667eea;
+    }
+
+    p,
+    li {
+      margin: 4px 0;
+    }
+
+    ul,
+    ol {
+      padding-left: 20px;
+      margin: 4px 0;
+    }
+
+    code {
+      background: #f1f3f4;
+      border-radius: 3px;
+      padding: 0 3px;
+    }
+
+    .about {
+      margin-top: 18px;
+      padding-top: 10px;
+      border-top: 1px solid #e8eaed;
+      color: #5f6368;
+      font-size: 12px;
+    }
+
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 12px;
+    }
+
+    .btn {
+      padding: 8px 18px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      background-color: #667eea;
+      color: white;
+    }
+
+    .btn:hover {
+      background-color: #5a6fd8;
+    }
+  </style>
+</head>
+<body>
+  <h2>Translate cells</h2>
+  <ol>
+    <li>Select the cells to translate and open <b>Extensions &gt; TranslateFlow &gt; Open TranslateFlow</b>. The sidebar shows how many selected cells hold text (click <b>Refresh</b> after selecting other cells).</li>
+    <li>Choose the language to translate from (or <b>Auto-detect</b>, which lets Google Translate recognise it) and the language to translate into.</li>
+    <li>Choose the output mode:
+      <ul>
+        <li><b>New Columns</b>: columns are inserted to the right of the selection, so nothing is overwritten.</li>
+        <li><b>Replace</b>: the original text is replaced after you confirm. Use Edit &gt; Undo or File &gt; Version history to get it back.</li>
+        <li><b>New Sheet</b>: a new sheet such as "Products (ES)" gets the translations at the same cell addresses.</li>
+      </ul>
+    </li>
+    <li>Click <b>Translate Selection</b>. The progress bar moves batch by batch; <b>Stop</b> keeps what is already translated. One run translates up to 2,000 cells with text.</li>
+  </ol>
+
+  <h2>What is translated</h2>
+  <ul>
+    <li>Only cells with words are translated. Formulas, numbers, dates, TRUE/FALSE, email addresses, links and codes without letters are left as they are (and copied unchanged to new columns or sheets).</li>
+    <li>Formulas are never changed. In a new sheet they are copied as formulas; in new columns their current values are copied.</li>
+    <li>Cells are sent to Google Translate in batches of up to 40, and repeated texts are translated once.</li>
+  </ul>
+
+  <h2>Glossary and translation memory</h2>
+  <ul>
+    <li><b>Glossary</b> (Glossary tab): terms such as brand or product names are replaced by a placeholder before the text goes to Google Translate and put back afterwards, so they stay exactly as written. Up to 200 terms per spreadsheet. If a placeholder does not come back intact, TranslateFlow tells you which cells to check.</li>
+    <li><b>Translation memory</b>: every translation is remembered per language pair in the hidden "TranslateFlow Memory" sheet (up to 5,000 entries), so the same text is not sent to Google again. Texts that contain glossary terms are always translated fresh. Clear the memory from the Glossary tab.</li>
+  </ul>
+
+  <h2>Other tools</h2>
+  <ul>
+    <li><b>Quick Translate Selection</b> (menu): type a language name or code and the selection is translated with the output mode from Settings.</li>
+    <li><b>Detect Language of Selection</b>: shows which languages the selected cells are written in, using Google Sheets' DETECTLANGUAGE function (up to 200 cells).</li>
+    <li><b>Text Mode</b> tab: translate text you type or paste, without touching the sheet.</li>
+    <li><b>Formula</b>: <code>=TRANSLATE_SHEET(A2, "es")</code> or <code>=TRANSLATE_SHEET(A2:A20, "fr", "en")</code>. The formula does not use the glossary or the memory.</li>
+    <li><b>Translation History</b> lists each translation (time, languages, number of cells, where they went). Turn it off in <b>Settings</b>, where you also choose the default languages, output mode and formatting.</li>
+  </ul>
+
+  <h2>Limits</h2>
+  <p>Translations use Google Translate through Apps Script, which has daily limits per Google account. If the limit is reached, TranslateFlow stops, keeps the cells already translated and tells you; try again the next day. When Google asks to slow down, TranslateFlow pauses and continues by itself.</p>
+
+  <h2>Privacy</h2>
+  <p>TranslateFlow only works on the spreadsheet you use it in. The text you translate is sent to Google Translate (a Google service) and nowhere else. Settings and the glossary are stored in the spreadsheet's properties; the history and the translation memory in hidden sheets of the spreadsheet.</p>
+
+  <div class="about">TranslateFlow <?= version ?> · Author: Isreal Oyarinde · Open source (MIT) · github.com/Primus-Izzy/TranslateFlow</div>
+  <div class="actions">
+    <button type="button" id="close-btn" class="btn">Close</button>
+  </div>
+  <script>
+    document.getElementById('close-btn').addEventListener('click', function () {
+      google.script.host.close();
+    });
+  </script>
+</body>
+</html>

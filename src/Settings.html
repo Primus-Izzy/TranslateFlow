@@ -218,28 +218,24 @@
         <div class="form-group">
           <label for="output-mode">Default Output Mode</label>
           <select id="output-mode">
-            <option value="new_column">New Column</option>
+            <option value="new_column">New Columns (inserted next to the selection)</option>
             <option value="replace">Replace Original</option>
             <option value="new_sheet">New Sheet</option>
           </select>
-          <div class="hint">Where translated values are written.</div>
-        </div>
-
-        <div class="form-group">
-          <label for="batch-size">Batch Size</label>
-          <input type="number" id="batch-size" min="1" max="500" step="1">
-          <div class="hint">Cells translated between short pauses (1&ndash;500). Lower this if you hit quota errors.</div>
+          <div class="hint">Where translated values are written. Quick Translate in the menu uses this option.</div>
         </div>
 
         <div class="checkbox-item">
           <input type="checkbox" id="preserve-formatting">
-          <label for="preserve-formatting">Preserve cell formatting</label>
+          <label for="preserve-formatting">Preserve cell formatting and column widths in new columns and sheets</label>
         </div>
 
         <div class="checkbox-item">
           <input type="checkbox" id="enable-history">
-          <label for="enable-history">Save translation history</label>
+          <label for="enable-history">Save translation history (hidden "TranslateFlow History" sheet)</label>
         </div>
+
+        <div class="hint">Translations are batched automatically (up to 40 cells per request to Google Translate). The glossary and the translation memory are switched on and off in the sidebar's Glossary tab.</div>
       </div>
 
       <button class="btn btn-primary" id="save-btn" onclick="saveSettings()">
@@ -249,6 +245,12 @@
       <button class="btn btn-secondary" onclick="loadSettings()">
         <span>🔄</span> Reset to Saved Values
       </button>
+
+      <button class="btn btn-secondary" onclick="backToSidebar()">
+        <span>←</span> Back to TranslateFlow
+      </button>
+
+      <div class="hint">These settings apply to everyone who uses TranslateFlow in this spreadsheet.</div>
     </div>
   </div>
 
@@ -266,7 +268,7 @@
           if (callback) callback();
         })
         .withFailureHandler(function(error) {
-          showAlert('Failed to load language list: ' + error.toString(), 'error');
+          showAlert('Failed to load language list: ' + errorText(error), 'error');
           if (callback) callback();
         })
         .getSupportedLanguages();
@@ -311,7 +313,7 @@
           })
           .withFailureHandler(function(error) {
             document.getElementById('settings-loading').style.display = 'none';
-            showAlert('Failed to load settings: ' + error.toString(), 'error');
+            showAlert('Failed to load settings: ' + errorText(error), 'error');
           })
           .getSettings();
       });
@@ -328,27 +330,23 @@
       if (!targetSelect.value) targetSelect.value = 'en';
 
       document.getElementById('output-mode').value = settings.outputMode || 'new_column';
-      document.getElementById('batch-size').value = settings.batchSize || 50;
       document.getElementById('preserve-formatting').checked = !!settings.preserveFormatting;
       document.getElementById('enable-history').checked = !!settings.enableHistory;
     }
 
     function saveSettings() {
-      const batchSize = parseInt(document.getElementById('batch-size').value, 10);
-
-      if (!batchSize || batchSize < 1 || batchSize > 500) {
-        showAlert('Batch size must be a number between 1 and 500.', 'error');
-        return;
-      }
-
       const settings = {
         defaultSourceLanguage: document.getElementById('default-source-language').value,
         defaultTargetLanguage: document.getElementById('default-target-language').value,
         outputMode: document.getElementById('output-mode').value,
         preserveFormatting: document.getElementById('preserve-formatting').checked,
-        batchSize: batchSize,
         enableHistory: document.getElementById('enable-history').checked
       };
+
+      if (settings.defaultSourceLanguage === settings.defaultTargetLanguage) {
+        showAlert('The default source and target languages must be different.', 'error');
+        return;
+      }
 
       const btn = document.getElementById('save-btn');
       const originalText = btn.innerHTML;
@@ -370,9 +368,21 @@
         .withFailureHandler(function(error) {
           btn.disabled = false;
           btn.innerHTML = originalText;
-          showAlert('Failed to save settings: ' + error.toString(), 'error');
+          showAlert('Failed to save settings: ' + errorText(error), 'error');
         })
         .saveSettings(settings);
+    }
+
+    function backToSidebar() {
+      google.script.run
+        .withFailureHandler(function(error) {
+          showAlert('Could not open the sidebar: ' + errorText(error), 'error');
+        })
+        .openSidebar();
+    }
+
+    function errorText(error) {
+      return error && error.message ? error.message : String(error);
     }
 
     function showAlert(message, type) {

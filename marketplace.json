@@ -1,0 +1,76 @@
+{
+  "name": "TranslateFlow",
+  "tagline": "Translate spreadsheet cells with Google Translate, safely and in bulk",
+  "shortDescription": "Translate selected cells into 133 languages, into new columns, a new sheet or in place. Formulas, numbers and dates stay untouched; a glossary protects brand names.",
+  "description": "TranslateFlow translates the text in your spreadsheet with Google Translate. Select cells, choose a language (or let Google detect it) and pick where the translations go: new columns inserted next to the selection, a new sheet with the same layout, or in place after a warning.\n\nOnly cells with words are translated. Formulas, numbers, dates, TRUE/FALSE values, email addresses, links and codes are left exactly as they are and copied unchanged to new columns or sheets. In a new sheet, formulas are copied as formulas so they keep working on the translated cells. Cell formatting and column widths can be copied too.\n\nAdd brand and product names to the glossary and they come back exactly as written. A translation memory remembers each translated text, so repeated texts are not sent to Google again, which saves your daily translation quota. Large selections (up to 2,000 cells with text per run) are translated in batches with a progress bar and a Stop button, and finished cells are written as it goes. When Google asks to slow down, TranslateFlow waits and continues; when the daily limit is reached, it stops and keeps what is done.\n\nAlso included: language detection with Google Sheets' DETECTLANGUAGE, a text box for quick translations, a Quick Translate menu item, the TRANSLATE_SHEET formula for cells and ranges, a history of translations (counts and ranges, not the texts) and settings for default languages and output.\n\nTranslateFlow only accesses the spreadsheet you use it in. Text is translated by Google Translate through Apps Script and is not sent anywhere else. The translation memory keeps translated texts in a hidden sheet of the spreadsheet; it can be switched off or cleared.",
+  "category": "Office applications",
+  "features": [
+    "Translate selected cells into 133 languages with Google Translate",
+    "Automatic source language detection by Google Translate",
+    "Output into inserted columns, a new sheet with the same layout, or in place",
+    "Formulas, numbers, dates, emails, links and codes are never changed",
+    "Glossary: brand and product names that are never translated",
+    "Translation memory: repeated texts are not translated twice (can be switched off or cleared)",
+    "Copies cell formatting and column widths to new columns and sheets",
+    "Batches of up to 2,000 cells with progress bar, Stop and partial results",
+    "Language detection with Google Sheets' DETECTLANGUAGE",
+    "Text tab, Quick Translate menu item and TRANSLATE_SHEET formula",
+    "Translation history (counts and ranges) and per-spreadsheet settings"
+  ],
+  "howToUse": [
+    "Select the cells to translate and choose Extensions > TranslateFlow > Open TranslateFlow.",
+    "Choose the source language (or Auto-detect) and the language to translate into.",
+    "Choose new columns, a new sheet or in place, and whether to copy formatting.",
+    "Click Translate selection and follow the progress bar; Stop keeps what is done.",
+    "In the Glossary tab, add terms (such as brand names) that must stay unchanged.",
+    "Use Detect language, the Text Mode tab, Quick Translate or the TRANSLATE_SHEET formula as needed.",
+    "Review past translations in the History tab and set defaults in Settings."
+  ],
+  "scopes": [
+    {
+      "scope": "https://www.googleapis.com/auth/script.container.ui",
+      "why": "Shows the TranslateFlow menu, sidebar, dialogs and messages inside Google Sheets."
+    },
+    {
+      "scope": "https://www.googleapis.com/auth/spreadsheets.currentonly",
+      "why": "Reads the selected cells and writes the translations, translated sheets and the history in the spreadsheet where the add-on is used. No other files are accessed."
+    }
+  ],
+  "dataUse": [
+    "TranslateFlow reads only the cells the user selects in the spreadsheet where it is used, and writes translations into that spreadsheet.",
+    "The text of the selected cells (or typed in the sidebar) is sent to Google Translate through Apps Script's built-in LanguageApp service to be translated; language detection uses Google Sheets' DETECTLANGUAGE function. Nothing is sent to any other service.",
+    "Settings and the glossary are stored as document properties of the spreadsheet and the last used languages as user properties.",
+    "The history (time, languages, cell and character counts, ranges; no texts and no email address) is stored in a hidden sheet of the spreadsheet.",
+    "The translation memory stores each translated text and its translation in a hidden sheet of the spreadsheet (up to 5,000 entries); the user can switch it off or clear it."
+  ],
+  "externalServices": [],
+  "keywords": [
+    "translate",
+    "translation",
+    "google translate",
+    "language",
+    "multilingual",
+    "localization",
+    "detect language",
+    "bulk translation",
+    "spreadsheet translation",
+    "google sheets"
+  ],
+  "screenshot": {
+    "open": "openSidebar",
+    "sheet": "Products",
+    "setup": [
+      {
+        "fn": "saveSettings",
+        "args": [
+          {
+            "defaultTargetLanguage": "es"
+          }
+        ]
+      },
+      {
+        "eval": "var sheet = SpreadsheetApp.getActive().insertSheet('Products'); sheet.getRange(1, 1, 7, 4).setValues([['Product', 'Description', 'Price', 'Category'], ['Ceramic mug', 'Large red mug, dishwasher safe', 12.5, 'Kitchen'], ['Desk lamp', 'Adjustable LED lamp with a warm light', 39.9, 'Office'], ['Notebook', 'A5 notebook with 120 dotted pages', 6.75, 'Office'], ['Water bottle', 'Keeps drinks cold for 24 hours', 18, 'Outdoor'], ['Backpack', 'Waterproof backpack with a laptop sleeve', 54, 'Outdoor'], ['Tea towel', 'Soft cotton towels, pack of two', 9.5, 'Kitchen']]); sheet.activate(); sheet.setActiveSelection('B1:B7');"
+      }
+    ]
+  }
+}
