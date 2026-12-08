@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TranslateFlow Settings</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #333;
+      background-color: #f8f9fa;
+    }
+
+    .container {
+      padding: 16px;
+      max-width: 100%;
+    }
+
+    .header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 16px;
+      margin: -16px -16px 20px -16px;
+      text-align: center;
+      box-shadow: 0 2px 10px rgba(102, 126, 234, 0.3);
+    }
+
+    .header h1 {
+      font-size: 18px;
+      font-weight: 500;
+      margin-bottom: 4px;
+    }
+
+    .header p {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+
+    .card {
+      background-color: white;
+      padding: 16px;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+      margin-bottom: 16px;
+    }
+
+    .card h4 {
+      margin-bottom: 12px;
+      color: #667eea;
+      font-size: 14px;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 4px;
+      font-weight: 500;
+      color: #3c4043;
+      font-size: 12px;
+    }
+
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #dadce0;
+      border-radius: 6px;
+      font-size: 13px;
+      background-color: white;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    input:focus,
+    select:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+
+    .checkbox-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 6px 0;
+    }
+
+    .checkbox-item input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+    }
+
+    .checkbox-item label {
+      font-size: 12px;
+      margin: 0;
+      cursor: pointer;
+      color: #333;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      width: 100%;
+      margin-bottom: 8px;
+    }
+
+    .btn-primary {
+      background-color: #667eea;
+      color: white;
+    }
+
+    .btn-primary:hover {
+      background-color: #5a6fd8;
+      box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+    }
+
+    .btn-secondary {
+      background-color: #f1f3f4;
+      color: #3c4043;
+    }
+
+    .btn-secondary:hover {
+      background-color: #e8eaed;
+    }
+
+    .btn:disabled {
+      background-color: #f1f3f4;
+      color: #9aa0a6;
+      cursor: not-allowed;
+    }
+
+    .alert {
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 12px;
+    }
+
+    .alert-success {
+      background-color: #e8f5e8;
+      color: #137333;
+      border: 1px solid #c4e7c4;
+    }
+
+    .alert-error {
+      background-color: #fce8e6;
+      color: #d93025;
+      border: 1px solid #f8bbb6;
+    }
+
+    .loading {
+      text-align: center;
+      padding: 20px;
+      color: #5f6368;
+    }
+
+    .hint {
+      font-size: 11px;
+      color: #5f6368;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>⚙️ TranslateFlow Settings</h1>
+      <p>Default translation preferences</p>
+    </div>
+
+    <div id="settings-alert"></div>
+
+    <div id="settings-loading" class="loading">Loading settings...</div>
+
+    <div id="settings-form" style="display: none;">
+      <div class="card">
+        <h4>Language Defaults</h4>
+
+        <div class="form-group">
+          <label for="default-source-language">Default Source Language</label>
+          <select id="default-source-language">
+            <option value="auto">Auto-detect</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="default-target-language">Default Target Language</label>
+          <select id="default-target-language">
+            <option value="en">English</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <h4>Translation Behavior</h4>
+
+        <div class="form-group">
+          <label for="output-mode">Default Output Mode</label>
+          <select id="output-mode">
+            <option value="new_column">New Column</option>
+            <option value="replace">Replace Original</option>
+            <option value="new_sheet">New Sheet</option>
+          </select>
+          <div class="hint">Where translated values are written.</div>
+        </div>
+
+        <div class="form-group">
+          <label for="batch-size">Batch Size</label>
+          <input type="number" id="batch-size" min="1" max="500" step="1">
+          <div class="hint">Cells translated between short pauses (1&ndash;500). Lower this if you hit quota errors.</div>
+        </div>
+
+        <div class="checkbox-item">
+          <input type="checkbox" id="preserve-formatting">
+          <label for="preserve-formatting">Preserve cell formatting</label>
+        </div>
+
+        <div class="checkbox-item">
+          <input type="checkbox" id="enable-history">
+          <label for="enable-history">Save translation history</label>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="save-btn" onclick="saveSettings()">
+        <span>💾</span> Save Settings
+      </button>
+
+      <button class="btn btn-secondary" onclick="loadSettings()">
+        <span>🔄</span> Reset to Saved Values
+      </button>
+    </div>
+  </div>
+
+  <script>
+    function escapeHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+    let currentSettings = null;
+
+    function loadSupportedLanguages(callback) {
+      google.script.run
+        .withSuccessHandler(function(result) {
+          if (result && result.success) {
+            populateLanguageSelectors(result.languages);
+          }
+          if (callback) callback();
+        })
+        .withFailureHandler(function(error) {
+          showAlert('Failed to load language list: ' + error.toString(), 'error');
+          if (callback) callback();
+        })
+        .getSupportedLanguages();
+    }
+
+    function populateLanguageSelectors(languages) {
+      const sourceSelect = document.getElementById('default-source-language');
+      const targetSelect = document.getElementById('default-target-language');
+
+      sourceSelect.innerHTML = '';
+      targetSelect.innerHTML = '';
+
+      Object.entries(languages).forEach(function(pair) {
+        const code = pair[0];
+        const name = pair[1];
+
+        const sourceOption = document.createElement('option');
+        sourceOption.value = code;
+        sourceOption.textContent = name;
+        sourceSelect.appendChild(sourceOption);
+
+        if (code !== 'auto') {
+          const targetOption = document.createElement('option');
+          targetOption.value = code;
+          targetOption.textContent = name;
+          targetSelect.appendChild(targetOption);
+        }
+      });
+    }
+
+    function loadSettings() {
+      document.getElementById('settings-loading').style.display = 'block';
+      document.getElementById('settings-form').style.display = 'none';
+
+      loadSupportedLanguages(function() {
+        google.script.run
+          .withSuccessHandler(function(settings) {
+            currentSettings = settings;
+            applySettingsToForm(settings);
+            document.getElementById('settings-loading').style.display = 'none';
+            document.getElementById('settings-form').style.display = 'block';
+          })
+          .withFailureHandler(function(error) {
+            document.getElementById('settings-loading').style.display = 'none';
+            showAlert('Failed to load settings: ' + error.toString(), 'error');
+          })
+          .getSettings();
+      });
+    }
+
+    function applySettingsToForm(settings) {
+      const sourceSelect = document.getElementById('default-source-language');
+      const targetSelect = document.getElementById('default-target-language');
+
+      if (settings.defaultSourceLanguage) sourceSelect.value = settings.defaultSourceLanguage;
+      if (!sourceSelect.value) sourceSelect.value = 'auto';
+
+      if (settings.defaultTargetLanguage) targetSelect.value = settings.defaultTargetLanguage;
+      if (!targetSelect.value) targetSelect.value = 'en';
+
+      document.getElementById('output-mode').value = settings.outputMode || 'new_column';
+      document.getElementById('batch-size').value = settings.batchSize || 50;
+      document.getElementById('preserve-formatting').checked = !!settings.preserveFormatting;
+      document.getElementById('enable-history').checked = !!settings.enableHistory;
+    }
+
+    function saveSettings() {
+      const batchSize = parseInt(document.getElementById('batch-size').value, 10);
+
+      if (!batchSize || batchSize < 1 || batchSize > 500) {
+        showAlert('Batch size must be a number between 1 and 500.', 'error');
+        return;
+      }
+
+      const settings = {
+        defaultSourceLanguage: document.getElementById('default-source-language').value,
+        defaultTargetLanguage: document.getElementById('default-target-language').value,
+        outputMode: document.getElementById('output-mode').value,
+        preserveFormatting: document.getElementById('preserve-formatting').checked,
+        batchSize: batchSize,
+        enableHistory: document.getElementById('enable-history').checked
+      };
+
+      const btn = document.getElementById('save-btn');
+      const originalText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>🔄</span> Saving...';
+
+      google.script.run
+        .withSuccessHandler(function(result) {
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+
+          if (result.success) {
+            currentSettings = settings;
+            showAlert(result.message, 'success');
+          } else {
+            showAlert(result.message, 'error');
+          }
+        })
+        .withFailureHandler(function(error) {
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+          showAlert('Failed to save settings: ' + error.toString(), 'error');
+        })
+        .saveSettings(settings);
+    }
+
+    function showAlert(message, type) {
+      const alertContainer = document.getElementById('settings-alert');
+      alertContainer.innerHTML = '<div class="alert alert-' + escapeHtml(type) + '">' + escapeHtml(message) + '</div>';
+
+      setTimeout(function() {
+        alertContainer.innerHTML = '';
+      }, 5000);
+    }
+
+    document.addEventListener('DOMContentLoaded', loadSettings);
+  </script>
+</body>
+</html>

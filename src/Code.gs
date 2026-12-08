@@ -18,7 +18,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Initialize TranslateFlow', 'initializeTranslateFlow')
     .addItem('Quick Translate Selection', 'quickTranslateSelection')
-    .addItem('Auto-Detect Language', 'autoDetectLanguage')
+    .addItem('Guess Language (keyword check)', 'autoDetectLanguage')
     .addSeparator()
     .addItem('Translation History', 'viewTranslationHistory')
     .addItem('Settings', 'openSettings')
@@ -60,8 +60,7 @@ function initializeTranslateFlow() {
         ['output_mode', 'new_column', 'Where to place translations (new_column, replace, new_sheet)'],
         ['preserve_formatting', 'true', 'Preserve cell formatting when translating'],
         ['batch_size', '100', 'Number of cells to translate in each batch'],
-        ['enable_history', 'true', 'Save translation history'],
-        ['auto_detect_confidence', '0.8', 'Confidence threshold for auto language detection']
+        ['enable_history', 'true', 'Save translation history']
       ];
       
       settingsSheet.getRange(2, 1, defaultSettings.length, 3).setValues(defaultSettings);
@@ -141,93 +140,587 @@ function quickTranslateSelection() {
   }
 }
 
+/**
+ * Hard cap on how many non-empty cells one run will translate. LanguageApp is
+ * quota-limited and Apps Script stops at six minutes, so a large selection is
+ * refused up front with a clear message rather than half-translated.
+ */
+const TF_MAX_CELLS = 2000;
+
+/** Cells joined into a single LanguageApp call. */
+const TF_CHUNK_CELLS = 40;
+
+/** Characters joined into a single LanguageApp call. */
+const TF_CHUNK_CHARS = 3000;
+
+/** Separator joining cells within one request. */
+const TF_DELIMITER = '\n@@@\n';
+
+/** Tolerant split pattern — translation may reflow whitespace around the marker. */
+const TF_DELIMITER_PATTERN = /\s*@\s*@\s*@\s*/;
+
+/**
+ * Groups text indexes into chunks small enough for one LanguageApp call.
+ * Any text that already contains "@@" is translated on its own, so the
+ * delimiter can never collide with content.
+ */
+function buildTranslationChunks_(texts) {
+  const chunks = [];
+  let current = [];
+  let currentChars = 0;
+
+  texts.forEach((text, index) => {
+    if (text.indexOf('@@') !== -1) {
+      chunks.push([index]); // translate alone — delimiter would be ambiguous
+      return;
+    }
+
+    const length = text.length + TF_DELIMITER.length;
+
+    if (current.length >= TF_CHUNK_CELLS || (current.length > 0 && currentChars + length > TF_CHUNK_CHARS)) {
+      chunks.push(current);
+      current = [];
+      currentChars = 0;
+    }
+
+    current.push(index);
+    currentChars += length;
+  });
+
+  if (current.length > 0) {
+    chunks.push(current);
+  }
+
+  return chunks;
+}
+
+/**
+ * Translates an array of strings using as few LanguageApp calls as possible.
+ * A chunk whose result does not split back into the same number of parts is
+ * retried cell by cell, so a mangled delimiter never misaligns the output.
+ * Returns an array the same length as `texts`; a null entry means that cell failed.
+ */
+function translateTexts_(texts, sourceLanguage, targetLanguage) {
+  const results = new Array(texts.length).fill(null);
+  const chunks = buildTranslationChunks_(texts);
+
+  chunks.forEach(chunk => {
+    let resolved = false;
+
+    if (chunk.length > 1) {
+      try {
+        const joined = chunk.map(index => texts[index]).join(TF_DELIMITER);
+        const translated = LanguageApp.translate(joined, sourceLanguage, targetLanguage);
+        const parts = translated.split(TF_DELIMITER_PATTERN);
+
+        if (parts.length === chunk.length) {
+          chunk.forEach((index, position) => {
+            results[index] = parts[position].trim();
+          });
+          resolved = true;
+        } else {
+          console.warn(`Batch split returned ${parts.length} parts for ${chunk.length} cells; falling back to per-cell translation.`);
+        }
+      } catch (batchError) {
+        console.error('Batch translation failed, falling back to per-cell:', batchError);
+      }
+    }
+
+    if (!resolved) {
+      chunk.forEach(index => {
+        try {
+          results[index] = LanguageApp.translate(texts[index], sourceLanguage, targetLanguage);
+        } catch (cellError) {
+          console.error('Error translating cell:', cellError);
+          results[index] = null;
+        }
+      });
+    }
+  });
+
+  return results;
+}
+
+/**
+ * Glossary
+ *
+ * Terms that must survive translation unchanged — brand names, product names,
+ * codes. Each occurrence is swapped for a placeholder token before the text is
+ * sent to Google Translate and swapped back afterwards, so the translator never
+ * sees the term and cannot translate it.
+ */
+
+const GLOSSARY_KEY = 'TF_GLOSSARY';
+const GLOSSARY_MAX_TERMS = 200;
+
+/** Placeholder shape: XG0GX, XG1GX, ... Restored tolerantly, since translation
+ *  can insert spaces around a token or change its case. */
+const GLOSSARY_TOKEN_PATTERN = /x\s*g\s*(\d+)\s*g\s*x/gi;
+
+/**
+ * Reads the glossary terms stored for this document.
+ * @return {Array<string>} Terms, in the order they were added
+ */
+function getGlossaryTerms_() {
+  try {
+    const raw = PropertiesService.getDocumentProperties().getProperty(GLOSSARY_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    console.error('Error reading glossary:', error);
+    return [];
+  }
+}
+
+/**
+ * Returns the glossary for the sidebar.
+ * @return {Object} {success, terms}
+ */
+function getGlossary() {
+  return { success: true, terms: getGlossaryTerms_(), maxTerms: GLOSSARY_MAX_TERMS };
+}
+
+/**
+ * Replaces the whole glossary.
+ * @param {Array<string>} terms - Terms that must not be translated
+ * @return {Object} Result object
+ */
+function saveGlossary(terms) {
+  try {
+    const cleaned = [];
+    const seen = {};
+
+    (Array.isArray(terms) ? terms : []).forEach(function (term) {
+      const text = String(term == null ? '' : term).trim();
+      if (!text) return;
+      if (text.length > 100) return;
+      const key = text.toLowerCase();
+      if (seen[key]) return;
+      seen[key] = true;
+      cleaned.push(text);
+    });
+
+    if (cleaned.length > GLOSSARY_MAX_TERMS) {
+      return {
+        success: false,
+        message: `The glossary holds at most ${GLOSSARY_MAX_TERMS} terms; you supplied ${cleaned.length}.`
+      };
+    }
+
+    PropertiesService.getDocumentProperties().setProperty(GLOSSARY_KEY, JSON.stringify(cleaned));
+
+    return { success: true, message: `Glossary saved with ${cleaned.length} term(s).`, terms: cleaned };
+
+  } catch (error) {
+    console.error('Error saving glossary:', error);
+    return { success: false, message: 'Failed to save glossary: ' + error.message };
+  }
+}
+
+/**
+ * Adds one term to the glossary.
+ * @param {string} term - Term to protect
+ * @return {Object} Result object
+ */
+function addGlossaryTerm(term) {
+  const terms = getGlossaryTerms_();
+  const text = String(term == null ? '' : term).trim();
+
+  if (!text) {
+    return { success: false, message: 'Enter a term first.' };
+  }
+
+  if (terms.some(function (existing) { return existing.toLowerCase() === text.toLowerCase(); })) {
+    return { success: false, message: `"${text}" is already in the glossary.`, terms: terms };
+  }
+
+  terms.push(text);
+  return saveGlossary(terms);
+}
+
+/**
+ * Removes one term from the glossary.
+ * @param {string} term - Term to stop protecting
+ * @return {Object} Result object
+ */
+function removeGlossaryTerm(term) {
+  const text = String(term == null ? '' : term).trim().toLowerCase();
+  const terms = getGlossaryTerms_().filter(function (existing) {
+    return existing.toLowerCase() !== text;
+  });
+  return saveGlossary(terms);
+}
+
+/**
+ * Escapes a term for use inside a regular expression.
+ * @param {string} text - Term text
+ * @return {string} Escaped text
+ */
+function escapeRegExp_(text) {
+  return String(text).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Builds the matchers for the glossary once, longest term first so that
+ * "Acme Cloud" wins over "Acme".
+ * @param {Array<string>} terms - Glossary terms
+ * @return {Array<Object>} [{term, re}]
+ */
+function buildGlossaryMatchers_(terms) {
+  return terms
+    .slice()
+    .sort(function (a, b) { return b.length - a.length; })
+    .map(function (term) {
+      const escaped = escapeRegExp_(term);
+      // Word boundaries only where the term starts and ends with a word
+      // character; a term like "C++" would never match otherwise.
+      const prefix = /^\w/.test(term) ? '\\b' : '';
+      const suffix = /\w$/.test(term) ? '\\b' : '';
+      return { term: term, re: new RegExp(prefix + escaped + suffix, 'gi') };
+    });
+}
+
+/**
+ * Replaces every glossary term in a text with a placeholder token.
+ * @param {string} text - Source text
+ * @param {Array<Object>} matchers - From buildGlossaryMatchers_
+ * @return {Object} {text, tokens: {index: term}, skipped: boolean}
+ */
+function protectGlossaryTerms_(text, matchers) {
+  // A text that already contains something shaped like our token cannot be
+  // protected safely, because restoring would corrupt it. Say so rather than
+  // risk mangling the cell.
+  GLOSSARY_TOKEN_PATTERN.lastIndex = 0;
+  if (GLOSSARY_TOKEN_PATTERN.test(text)) {
+    return { text: text, tokens: {}, skipped: true };
+  }
+
+  let working = String(text);
+  const tokens = {};
+  let counter = 0;
+
+  matchers.forEach(function (matcher) {
+    matcher.re.lastIndex = 0;
+    working = working.replace(matcher.re, function () {
+      const token = 'XG' + counter + 'GX';
+      tokens[counter] = matcher.term;
+      counter++;
+      return token;
+    });
+  });
+
+  return { text: working, tokens: tokens, skipped: false };
+}
+
+/**
+ * Puts the protected terms back after translation.
+ * @param {string} text - Translated text, still holding placeholder tokens
+ * @param {Object} tokens - {index: term} from protectGlossaryTerms_
+ * @return {Object} {text, restored: number, missing: number}
+ */
+function restoreGlossaryTerms_(text, tokens) {
+  const expected = Object.keys(tokens).length;
+  if (expected === 0) return { text: text, restored: 0, missing: 0 };
+
+  const found = {};
+  GLOSSARY_TOKEN_PATTERN.lastIndex = 0;
+
+  const restoredText = String(text).replace(GLOSSARY_TOKEN_PATTERN, function (match, index) {
+    if (!Object.prototype.hasOwnProperty.call(tokens, index)) return match;
+    found[index] = true;
+    return tokens[index];
+  });
+
+  const restored = Object.keys(found).length;
+  return { text: restoredText, restored: restored, missing: expected - restored };
+}
+
+/**
+ * Translation memory
+ *
+ * Every translated string is remembered per language pair, so a string that
+ * repeats across a sheet — or across runs — is not sent to Google Translate
+ * again. Stored in a hidden sheet so it survives and can be inspected.
+ */
+
+const MEMORY_SHEET_NAME = 'TranslateFlow Memory';
+const MEMORY_MAX_ROWS = 5000;
+
+/**
+ * Ensures the memory sheet exists with its header row.
+ * @return {Sheet} The memory sheet
+ */
+function getMemorySheet_() {
+  const sheet = getOrCreateSheet(MEMORY_SHEET_NAME);
+
+  if (sheet.getLastRow() < 1) {
+    const headers = ['Source Language', 'Target Language', 'Source Text', 'Translation', 'Saved'];
+    sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
+    sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#673ab7').setFontColor('white');
+    sheet.setFrozenRows(1);
+    sheet.hideSheet();
+  }
+
+  return sheet;
+}
+
+/**
+ * Loads the stored translations for one language pair in a single read.
+ * @param {string} sourceLanguage - Source language code, or 'auto'
+ * @param {string} targetLanguage - Target language code
+ * @return {Object} {sourceText: translation}
+ */
+function loadTranslationMemory_(sourceLanguage, targetLanguage) {
+  const sheet = getMemorySheet_();
+  const lastRow = sheet.getLastRow();
+  if (lastRow <= 1) return {};
+
+  // One batched read of the whole memory.
+  const rows = sheet.getRange(2, 1, lastRow - 1, 4).getValues();
+  const map = {};
+
+  rows.forEach(function (row) {
+    if (String(row[0]) !== String(sourceLanguage)) return;
+    if (String(row[1]) !== String(targetLanguage)) return;
+    map[String(row[2])] = String(row[3]);
+  });
+
+  return map;
+}
+
+/**
+ * Appends new translations to the memory in one write, trimming the oldest
+ * entries when the sheet grows past its cap.
+ * @param {Array<Array>} entries - [sourceLang, targetLang, sourceText, translation]
+ */
+function saveTranslationMemory_(entries) {
+  if (!entries || entries.length === 0) return;
+
+  try {
+    const sheet = getMemorySheet_();
+    const now = new Date();
+    const rows = entries.map(function (entry) {
+      return [entry[0], entry[1], entry[2], entry[3], now];
+    });
+
+    sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 5).setValues(rows);
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow - 1 > MEMORY_MAX_ROWS) {
+      sheet.deleteRows(2, lastRow - 1 - MEMORY_MAX_ROWS);
+    }
+  } catch (error) {
+    console.error('Error saving translation memory:', error);
+  }
+}
+
+/**
+ * Reports how much is stored in the translation memory.
+ * @return {Object} {success, entries, pairs}
+ */
+function getTranslationMemoryStats() {
+  try {
+    const sheet = getMemorySheet_();
+    const lastRow = sheet.getLastRow();
+
+    if (lastRow <= 1) {
+      return { success: true, entries: 0, pairs: [] };
+    }
+
+    const rows = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
+    const counts = {};
+
+    rows.forEach(function (row) {
+      const key = String(row[0]) + ' → ' + String(row[1]);
+      counts[key] = (counts[key] || 0) + 1;
+    });
+
+    return {
+      success: true,
+      entries: rows.length,
+      pairs: Object.keys(counts).map(function (key) { return { pair: key, count: counts[key] }; })
+    };
+
+  } catch (error) {
+    console.error('Error reading translation memory stats:', error);
+    return { success: false, message: 'Failed to read translation memory: ' + error.message };
+  }
+}
+
+/**
+ * Empties the translation memory.
+ * @return {Object} Result object
+ */
+function clearTranslationMemory() {
+  try {
+    const sheet = getMemorySheet_();
+    const lastRow = sheet.getLastRow();
+
+    if (lastRow > 1) {
+      sheet.getRange(2, 1, lastRow - 1, 5).clearContent();
+    }
+
+    return { success: true, message: 'Translation memory cleared.' };
+
+  } catch (error) {
+    console.error('Error clearing translation memory:', error);
+    return { success: false, message: 'Failed to clear translation memory: ' + error.message };
+  }
+}
+
 function translateRange(translationData) {
   try {
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = spreadsheet.getSheetByName(translationData.sheetName);
-    
+
     if (!sheet) {
       return { success: false, message: 'Sheet not found.' };
     }
-    
+
     const sourceRange = sheet.getRange(translationData.sourceRange);
     const values = sourceRange.getValues();
     const formattings = translationData.preserveFormatting ? sourceRange.getTextStyles() : null;
-    
+
     if (values.length === 0) {
       return { success: false, message: 'No data to translate.' };
     }
-    
-    const translatedValues = [];
-    const translationHistory = [];
-    let translatedCount = 0;
-    
-    // Process in batches to avoid timeout
-    const batchSize = parseInt(getSettingValue('batch_size', '50'));
-    
-    for (let i = 0; i < values.length; i++) {
-      const translatedRow = [];
-      
-      for (let j = 0; j < values[i].length; j++) {
-        const originalText = values[i][j].toString();
-        
-        if (originalText.trim() === '') {
-          translatedRow.push(originalText);
-          continue;
+
+    // Collect every cell that actually needs translating, so one pass can be
+    // batched instead of calling LanguageApp once per cell.
+    const pending = [];
+    values.forEach((row, i) => {
+      row.forEach((cell, j) => {
+        const originalText = cell.toString();
+        if (originalText.trim() !== '') {
+          pending.push({ row: i, col: j, text: originalText });
         }
-        
-        try {
-          // Detect source language if auto
-          let sourceLanguage = translationData.sourceLanguage;
-          if (sourceLanguage === 'auto') {
-            sourceLanguage = detectLanguage(originalText);
-          }
-          
-          // Skip translation if source and target are the same
-          if (sourceLanguage === translationData.targetLanguage) {
-            translatedRow.push(originalText);
-            continue;
-          }
-          
-          // Translate the text
-          const translatedText = LanguageApp.translate(
-            originalText,
-            sourceLanguage === 'auto' ? '' : sourceLanguage,
-            translationData.targetLanguage
-          );
-          
-          translatedRow.push(translatedText);
-          translatedCount++;
-          
-          // Record translation history
-          if (getSettingValue('enable_history', 'true') === 'true') {
-            translationHistory.push({
-              timestamp: new Date(),
-              sourceLanguage: sourceLanguage,
-              targetLanguage: translationData.targetLanguage,
-              originalText: originalText,
-              translatedText: translatedText,
-              sourceRange: `${translationData.sourceRange}`,
-              targetRange: '', // Will be updated after determining output location
-              user: Session.getActiveUser().getEmail(),
-              confidence: 1.0 // LanguageApp doesn't provide confidence scores
-            });
-          }
-          
-        } catch (translateError) {
-          console.error('Error translating cell:', translateError);
-          translatedRow.push(`[Translation Error: ${originalText}]`);
-        }
-        
-        // Add small delay for large batches to avoid quota issues
-        if (translatedCount % batchSize === 0) {
-          Utilities.sleep(100);
-        }
-      }
-      
-      translatedValues.push(translatedRow);
+      });
+    });
+
+    if (pending.length > TF_MAX_CELLS) {
+      return {
+        success: false,
+        message: `That range holds ${pending.length} cells with text. TranslateFlow translates at most ${TF_MAX_CELLS} cells per run to stay inside the Google Translate quota and the 6-minute script limit. Select a smaller range and run it again.`
+      };
     }
-    
+
+    // 'auto' is passed to LanguageApp as an empty source language so Google
+    // detects it server-side. The built-in stopword guess is only a hint and
+    // is not used to decide what gets translated.
+    const sourceLanguage = (!translationData.sourceLanguage || translationData.sourceLanguage === 'auto')
+      ? ''
+      : translationData.sourceLanguage;
+
+    const settings = getSettings();
+    const useGlossary = translationData.useGlossary === undefined
+      ? settings.useGlossary
+      : translationData.useGlossary !== false;
+    const useMemory = translationData.useMemory === undefined
+      ? settings.useMemory
+      : translationData.useMemory !== false;
+
+    const memoryKeySource = sourceLanguage || 'auto';
+    const memory = useMemory ? loadTranslationMemory_(memoryKeySource, translationData.targetLanguage) : null;
+
+    const glossaryTerms = useGlossary ? getGlossaryTerms_() : [];
+    const matchers = glossaryTerms.length ? buildGlossaryMatchers_(glossaryTerms) : [];
+
+    const translations = new Array(pending.length).fill(null);
+    const outstanding = [];   // positions in `pending` still needing translation
+    const protectedTexts = [];
+    const tokenMaps = [];
+    let memoryHits = 0;
+    let glossarySkipped = 0;
+
+    pending.forEach((item, index) => {
+      if (memory && Object.prototype.hasOwnProperty.call(memory, item.text)) {
+        translations[index] = memory[item.text];
+        memoryHits++;
+        return;
+      }
+
+      if (matchers.length) {
+        const guarded = protectGlossaryTerms_(item.text, matchers);
+        if (guarded.skipped) glossarySkipped++;
+        protectedTexts.push(guarded.text);
+        tokenMaps.push(guarded.tokens);
+      } else {
+        protectedTexts.push(item.text);
+        tokenMaps.push({});
+      }
+
+      outstanding.push(index);
+    });
+
+    const fresh = outstanding.length
+      ? translateTexts_(protectedTexts, sourceLanguage, translationData.targetLanguage)
+      : [];
+
+    // Put the protected terms back, and remember what the machine produced.
+    const memoryEntries = [];
+    let glossaryUnrestored = 0;
+
+    outstanding.forEach((pendingIndex, position) => {
+      const translated = fresh[position];
+      if (translated === null || translated === undefined) {
+        translations[pendingIndex] = null;
+        return;
+      }
+
+      const restored = restoreGlossaryTerms_(translated, tokenMaps[position]);
+      if (restored.missing > 0) glossaryUnrestored++;
+
+      translations[pendingIndex] = restored.text;
+
+      if (useMemory) {
+        memoryEntries.push([
+          memoryKeySource,
+          translationData.targetLanguage,
+          pending[pendingIndex].text,
+          restored.text
+        ]);
+      }
+    });
+
+    if (memoryEntries.length) {
+      saveTranslationMemory_(memoryEntries);
+    }
+
+    // Rebuild the grid, keeping untouched cells as they were.
+    const translatedValues = values.map(row => row.map(cell => cell.toString()));
+    const translationHistory = [];
+    const recordHistory = getSettingValue('enable_history', 'true') === 'true';
+    let translatedCount = 0;
+    let failedCount = 0;
+
+    pending.forEach((item, index) => {
+      const translatedText = translations[index];
+
+      if (translatedText === null || translatedText === undefined) {
+        translatedValues[item.row][item.col] = `[Translation Error: ${item.text}]`;
+        failedCount++;
+        return;
+      }
+
+      translatedValues[item.row][item.col] = translatedText;
+      translatedCount++;
+
+      if (recordHistory) {
+        translationHistory.push({
+          timestamp: new Date(),
+          sourceLanguage: sourceLanguage || 'auto',
+          targetLanguage: translationData.targetLanguage,
+          originalText: item.text,
+          translatedText: translatedText,
+          sourceRange: `${translationData.sourceRange}`,
+          targetRange: '', // Will be updated after determining output location
+          user: Session.getActiveUser().getEmail(),
+          confidence: '' // LanguageApp does not report a confidence score
+        });
+      }
+    });
+
     // Output translations based on mode
     let outputRange;
     const outputMode = translationData.outputMode || 'new_column';
@@ -288,8 +781,18 @@ function translateRange(translationData) {
     
     return {
       success: true,
-      message: `Successfully translated ${translatedCount} cells.`,
+      message: `Successfully translated ${translatedCount} cells.` +
+        (memoryHits ? ` ${memoryHits} came from translation memory and were not re-translated.` : '') +
+        (glossaryTerms.length ? ` ${glossaryTerms.length} glossary term(s) were protected from translation.` : '') +
+        (glossaryUnrestored ? ` ${glossaryUnrestored} cell(s) came back without every protected term intact — check those cells.` : '') +
+        (glossarySkipped ? ` ${glossarySkipped} cell(s) already contained text shaped like a protection marker and were translated without glossary protection.` : '') +
+        (failedCount ? ` ${failedCount} cell(s) could not be translated and are marked in the output.` : ''),
       translatedCount: translatedCount,
+      failedCount: failedCount,
+      memoryHits: memoryHits,
+      glossaryTerms: glossaryTerms.length,
+      glossaryUnrestored: glossaryUnrestored,
+      glossarySkipped: glossarySkipped,
       outputRange: outputRange ? outputRange.getA1Notation() : null,
       outputSheet: outputMode === 'new_sheet' ? (outputRange ? outputRange.getSheet().getName() : null) : sheet.getName()
     };
@@ -344,14 +847,19 @@ function translateText(text, sourceLanguage, targetLanguage) {
   }
 }
 
+/**
+ * Rough language guess based on common function words. This is NOT language
+ * detection: it recognises six European languages by stopword and returns
+ * 'auto' for everything else. It carries no confidence score and must never be
+ * presented as one. Actual translation passes '' to LanguageApp so Google
+ * performs the real detection.
+ */
 function detectLanguage(text) {
   try {
     if (!text || text.trim() === '') {
       return 'auto';
     }
-    
-    // Use a simple heuristic approach since LanguageApp doesn't have detect
-    // Check for common patterns to guess language
+
     const cleanText = text.toLowerCase().trim();
     
     // English patterns
@@ -424,36 +932,38 @@ function autoDetectLanguage() {
       return;
     }
     
-    // Find most common language
+    // Find the most frequently matched language
     let mostCommonLang = 'auto';
     let maxCount = 0;
-    
+
     Object.entries(languageDetections).forEach(([lang, count]) => {
       if (count > maxCount) {
         maxCount = count;
         mostCommonLang = lang;
       }
     });
-    
-    const percentage = Math.round((maxCount / totalCells) * 100);
+
     const languageNames = getLanguageNames();
-    const languageName = languageNames[mostCommonLang] || mostCommonLang.toUpperCase();
-    
-    let message = `Language Detection Results:\n\n`;
-    message += `Most likely language: ${languageName} (${percentage}% confidence)\n`;
-    message += `Analyzed ${totalCells} cells\n\n`;
-    message += `Distribution:\n`;
-    
+    const languageName = languageNames[mostCommonLang] || 'Not recognized';
+
+    // No confidence score is reported: this is a stopword match, not a
+    // statistical detector, and inventing a percentage would misrepresent it.
+    let message = 'Language Guess (keyword match)\n\n';
+    message += `This check looks for common words in English, Spanish, French, German, Italian and Portuguese only. Cells in any other language are reported as "Not recognized".\n\n`;
+    message += `Most matched: ${languageName} (${maxCount} of ${totalCells} cells)\n\n`;
+    message += 'Breakdown:\n';
+
     Object.entries(languageDetections)
-      .sort(([,a], [,b]) => b - a)
+      .sort(([, a], [, b]) => b - a)
       .forEach(([lang, count]) => {
-        const name = languageNames[lang] || lang.toUpperCase();
-        const pct = Math.round((count / totalCells) * 100);
-        message += `${name}: ${count} cells (${pct}%)\n`;
+        const name = languageNames[lang] || 'Not recognized';
+        message += `${name}: ${count} of ${totalCells} cells\n`;
       });
-    
-    SpreadsheetApp.getUi().alert('Language Detection', message, SpreadsheetApp.getUi().ButtonSet.OK);
-    
+
+    message += '\nWhen translating, leave the source language on "Auto" — Google Translate does its own detection, which is more reliable than this check.';
+
+    SpreadsheetApp.getUi().alert('Language Guess', message, SpreadsheetApp.getUi().ButtonSet.OK);
+
   } catch (error) {
     console.error('Error in auto-detect language:', error);
     SpreadsheetApp.getUi().alert('Error', 'Language detection failed: ' + error.message, SpreadsheetApp.getUi().ButtonSet.OK);
@@ -466,10 +976,14 @@ function getSupportedLanguages() {
     languages: {
       'auto': 'Auto-detect',
       'af': 'Afrikaans',
+      'am': 'Amharic',
       'ar': 'Arabic',
+      'az': 'Azerbaijani',
       'be': 'Belarusian',
       'bg': 'Bulgarian',
+      'bn': 'Bengali',
       'ca': 'Catalan',
+      'ceb': 'Cebuano',
       'cs': 'Czech',
       'cy': 'Welsh',
       'da': 'Danish',
@@ -485,41 +999,77 @@ function getSupportedLanguages() {
       'fr': 'French',
       'ga': 'Irish',
       'gl': 'Galician',
+      'gu': 'Gujarati',
+      'ha': 'Hausa',
       'he': 'Hebrew',
       'hi': 'Hindi',
       'hr': 'Croatian',
       'hu': 'Hungarian',
+      'hy': 'Armenian',
       'id': 'Indonesian',
+      'ig': 'Igbo',
       'is': 'Icelandic',
       'it': 'Italian',
       'ja': 'Japanese',
+      'jv': 'Javanese',
+      'ka': 'Georgian',
+      'kk': 'Kazakh',
+      'km': 'Khmer',
+      'kn': 'Kannada',
       'ko': 'Korean',
+      'ku': 'Kurdish (Kurmanji)',
+      'ky': 'Kyrgyz',
       'la': 'Latin',
+      'lo': 'Lao',
       'lt': 'Lithuanian',
       'lv': 'Latvian',
+      'mg': 'Malagasy',
       'mk': 'Macedonian',
+      'ml': 'Malayalam',
+      'mn': 'Mongolian',
+      'mr': 'Marathi',
       'ms': 'Malay',
       'mt': 'Maltese',
+      'my': 'Burmese',
+      'ne': 'Nepali',
       'nl': 'Dutch',
       'no': 'Norwegian',
+      'ny': 'Chichewa',
+      'pa': 'Punjabi',
       'pl': 'Polish',
+      'ps': 'Pashto',
       'pt': 'Portuguese',
       'ro': 'Romanian',
       'ru': 'Russian',
+      'rw': 'Kinyarwanda',
+      'sd': 'Sindhi',
+      'si': 'Sinhala',
       'sk': 'Slovak',
       'sl': 'Slovenian',
+      'sn': 'Shona',
+      'so': 'Somali',
       'sq': 'Albanian',
       'sr': 'Serbian',
+      'st': 'Sesotho',
+      'su': 'Sundanese',
       'sv': 'Swedish',
       'sw': 'Swahili',
+      'ta': 'Tamil',
+      'te': 'Telugu',
+      'tg': 'Tajik',
       'th': 'Thai',
       'tl': 'Filipino',
       'tr': 'Turkish',
       'uk': 'Ukrainian',
+      'ur': 'Urdu',
+      'uz': 'Uzbek',
       'vi': 'Vietnamese',
+      'xh': 'Xhosa',
       'yi': 'Yiddish',
+      'yo': 'Yoruba',
       'zh': 'Chinese (Simplified)',
-      'zh-TW': 'Chinese (Traditional)'
+      'zh-TW': 'Chinese (Traditional)',
+      'zu': 'Zulu'
     }
   };
 }
@@ -714,9 +1264,10 @@ function initializeSettings() {
     'TF_PRESERVE_FORMATTING': 'true',
     'TF_BATCH_SIZE': '50',
     'TF_ENABLE_HISTORY': 'true',
-    'TF_AUTO_DETECT_CONFIDENCE': '0.8'
+    'TF_USE_GLOSSARY': 'true',
+    'TF_USE_MEMORY': 'true'
   };
-  
+
   Object.entries(defaultSettings).forEach(([key, value]) => {
     if (!properties.getProperty(key)) {
       properties.setProperty(key, value);
@@ -733,7 +1284,9 @@ function getSettings() {
     preserveFormatting: properties.getProperty('TF_PRESERVE_FORMATTING') === 'true',
     batchSize: parseInt(properties.getProperty('TF_BATCH_SIZE')) || 50,
     enableHistory: properties.getProperty('TF_ENABLE_HISTORY') === 'true',
-    autoDetectConfidence: parseFloat(properties.getProperty('TF_AUTO_DETECT_CONFIDENCE')) || 0.8
+    // Both default to on for a document that has never been configured.
+    useGlossary: properties.getProperty('TF_USE_GLOSSARY') !== 'false',
+    useMemory: properties.getProperty('TF_USE_MEMORY') !== 'false'
   };
 }
 
@@ -748,7 +1301,8 @@ function saveSettings(settings) {
       'TF_PRESERVE_FORMATTING': settings.preserveFormatting ? 'true' : 'false',
       'TF_BATCH_SIZE': (settings.batchSize || 50).toString(),
       'TF_ENABLE_HISTORY': settings.enableHistory ? 'true' : 'false',
-      'TF_AUTO_DETECT_CONFIDENCE': (settings.autoDetectConfidence || 0.8).toString()
+      'TF_USE_GLOSSARY': settings.useGlossary === false ? 'false' : 'true',
+      'TF_USE_MEMORY': settings.useMemory === false ? 'false' : 'true'
     });
     
     return { success: true, message: 'Settings saved successfully!' };
@@ -761,6 +1315,12 @@ function saveSettings(settings) {
 
 function getSettingValue(key, defaultValue) {
   try {
+    // Document properties (saved via the Settings dialog) take precedence
+    const propValue = PropertiesService.getDocumentProperties().getProperty('TF_' + key.toUpperCase());
+    if (propValue !== null && propValue !== '') {
+      return propValue;
+    }
+
     const settingsSheet = getOrCreateSheet(SETTINGS_SHEET_NAME);
     const data = settingsSheet.getDataRange().getValues();
     

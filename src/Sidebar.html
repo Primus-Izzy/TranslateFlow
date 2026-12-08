@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html>
 <head>
   <base target="_top">
@@ -378,14 +378,18 @@
       margin-bottom: 4px;
     }
 
+    .checkbox-group {
+      margin: 8px 0;
+    }
+
     .history-languages {
-      font-size: 10px;
+      font-size: 11px;
       color: #667eea;
       font-weight: 500;
     }
 
     .history-timestamp {
-      font-size: 10px;
+      font-size: 11px;
       color: #999;
     }
 
@@ -507,7 +511,7 @@
       
       .tab {
         flex-basis: 33%;
-        font-size: 10px;
+        font-size: 11px;
         padding: 6px 2px;
       }
       
@@ -529,12 +533,13 @@
   <div class="container">
     <div class="header">
       <h1>🌍 TranslateFlow</h1>
-      <p>Seamless Translation for Spreadsheets</p>
+      <p>Smooth Translation for Spreadsheets</p>
     </div>
 
     <div class="tabs">
       <button class="tab active" onclick="switchTab('translate')">Translate</button>
       <button class="tab" onclick="switchTab('text')">Text Mode</button>
+      <button class="tab" onclick="switchTab('glossary')">Glossary</button>
       <button class="tab" onclick="switchTab('history')">History</button>
     </div>
 
@@ -600,9 +605,13 @@
           <span>🌍</span> Translate Selection
         </button>
         
-        <button class="btn btn-secondary" onclick="detectLanguage()">
-          <span>🔍</span> Detect Language
+        <button class="btn btn-secondary" onclick="detectLanguage()"
+                title="Keyword check for English, Spanish, French, German, Italian and Portuguese only">
+          <span>🔍</span> Guess Language
         </button>
+        <div style="font-size: 11px; color: #666; margin-top: 4px;">
+          Keyword check covering English, Spanish, French, German, Italian and Portuguese only. For translating, leave the source on "Auto" — Google Translate detects the language itself.
+        </div>
       </div>
 
       <div id="translation-progress" style="display: none;">
@@ -669,6 +678,55 @@
       </div>
     </div>
 
+    <!-- Glossary Tab -->
+    <div id="glossary-tab" class="tab-content">
+      <div class="card">
+        <h4>Do-Not-Translate Glossary</h4>
+        <p style="font-size: 12px; color: #666; margin-bottom: 16px;">
+          Brand names, product names and codes listed here are swapped for a placeholder before the text is sent to Google Translate and swapped back afterwards, so the translator never sees them.
+        </p>
+
+        <div class="form-group">
+          <label for="glossary-term">Term to protect</label>
+          <input type="text" id="glossary-term" placeholder="e.g. Acme Cloud">
+        </div>
+
+        <button class="btn btn-primary" onclick="addGlossaryTerm()">Add Term</button>
+
+        <div id="glossary-list" style="margin-top: 12px;">
+          <div class="loading">Loading glossary...</div>
+        </div>
+
+        <div class="checkbox-group" style="margin-top: 12px;">
+          <div class="checkbox-item">
+            <input type="checkbox" id="use-glossary" checked onchange="saveTranslationPreferences()">
+            <label for="use-glossary">Apply the glossary when translating</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h4>Translation Memory</h4>
+        <p style="font-size: 12px; color: #666; margin-bottom: 16px;">
+          Strings already translated for a language pair are reused instead of being sent to Google Translate again.
+        </p>
+
+        <div class="checkbox-group">
+          <div class="checkbox-item">
+            <input type="checkbox" id="use-memory" checked onchange="saveTranslationPreferences()">
+            <label for="use-memory">Reuse remembered translations</label>
+          </div>
+        </div>
+
+        <div id="memory-stats" style="font-size: 12px; color: #666; margin: 12px 0;">Loading memory statistics...</div>
+
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-secondary" onclick="loadMemoryStats()" style="width: auto; flex: 1;">Refresh</button>
+          <button class="btn btn-warning" onclick="clearTranslationMemory()" style="width: auto; flex: 1;">Clear Memory</button>
+        </div>
+      </div>
+    </div>
+
     <!-- History Tab -->
     <div id="history-tab" class="tab-content">
       <div class="card">
@@ -729,9 +787,9 @@
       currentSelection = result;
       
       const infoHtml = `
-        <strong>Current Selection:</strong> ${result.sheetName}!${result.range}<br>
-        <strong>Cells:</strong> ${result.totalCells} total (${result.textCells} with text)<br>
-        ${result.sampleText ? `<strong>Sample:</strong> "${result.sampleText}${result.sampleText.length >= 100 ? '...' : ''}"` : ''}
+        <strong>Current Selection:</strong> ${escapeHtml(result.sheetName)}!${escapeHtml(result.range)}<br>
+        <strong>Cells:</strong> ${escapeHtml(result.totalCells)} total (${escapeHtml(result.textCells)} with text)<br>
+        ${result.sampleText ? `<strong>Sample:</strong> "${escapeHtml(result.sampleText)}${result.sampleText.length >= 100 ? '...' : ''}"` : ''}
       `;
       
       document.getElementById('selection-info').innerHTML = infoHtml;
@@ -781,6 +839,36 @@
           }
         }
       });
+
+      loadDefaultSettings();
+    }
+
+    function loadDefaultSettings() {
+      google.script.run
+        .withSuccessHandler(applyDefaultSettings)
+        .withFailureHandler(function(error) {
+          console.error('Failed to load default settings:', error);
+        })
+        .getSettings();
+    }
+
+    function applyDefaultSettings(settings) {
+      if (!settings) return;
+
+      [['source-language', settings.defaultSourceLanguage],
+       ['text-source-language', settings.defaultSourceLanguage],
+       ['target-language', settings.defaultTargetLanguage],
+       ['text-target-language', settings.defaultTargetLanguage]].forEach(function(pair) {
+        const select = document.getElementById(pair[0]);
+        if (select && pair[1] && supportedLanguages[pair[1]]) {
+          select.value = pair[1];
+        }
+      });
+
+      const outputRadio = document.querySelector('input[name="output-mode"][value="' + settings.outputMode + '"]');
+      if (outputRadio) outputRadio.checked = true;
+
+      document.getElementById('preserve-formatting').checked = !!settings.preserveFormatting;
     }
 
     function swapLanguages() {
@@ -809,9 +897,17 @@
       }
     }
 
+    // Must match TF_MAX_CELLS in Code.gs — the server refuses larger runs.
+    const MAX_TRANSLATE_CELLS = 2000;
+
     function translateSelection() {
       if (!currentSelection || currentSelection.textCells === 0) {
         showAlert('Please select a range with text to translate.', 'warning');
+        return;
+      }
+
+      if (currentSelection.textCells > MAX_TRANSLATE_CELLS) {
+        showAlert(`That selection has ${currentSelection.textCells} cells with text. TranslateFlow translates at most ${MAX_TRANSLATE_CELLS} cells per run to stay inside the Google Translate quota and the 6-minute script limit. Select a smaller range.`, 'warning');
         return;
       }
 
@@ -843,7 +939,7 @@
           updateProgress(100, 'Translation complete!');
           
           if (result.success) {
-            showAlert(`Translation completed! ${result.translatedCount} cells translated.`, 'success');
+            showAlert(result.message, result.failedCount ? 'warning' : 'success');
             loadSelectionInfo(); // Refresh selection info
           } else {
             showAlert(result.message, 'error');
@@ -906,7 +1002,7 @@
       if (!result.success) {
         resultDiv.innerHTML = `<div class="translation-result error">
           <div class="result-header">Translation Error</div>
-          <div class="result-text">${result.message}</div>
+          <div class="result-text">${escapeHtml(result.message)}</div>
         </div>`;
         resultDiv.style.display = 'block';
         return;
@@ -917,7 +1013,7 @@
 
       let resultHtml = `
         <div class="translation-result">
-          <div class="result-header">${sourceLangName} → ${targetLangName}</div>
+          <div class="result-header">${escapeHtml(sourceLangName)} → ${escapeHtml(targetLangName)}</div>
           <div class="result-text">${escapeHtml(result.translatedText)}</div>
         </div>
       `;
@@ -944,11 +1040,11 @@
       const btn = event.target;
       const originalText = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = '<span>🔍</span> Detecting...';
+      btn.innerHTML = '<span>🔍</span> Checking...';
 
       google.script.run
         .withSuccessHandler(function() {
-          showAlert('Language detection completed! Check the alert for results.', 'info');
+          showAlert('Keyword check finished — see the dialog for results.', 'info');
           btn.disabled = false;
           btn.innerHTML = originalText;
         })
@@ -1001,8 +1097,8 @@
         historyHtml += `
           <div class="history-item">
             <div class="history-header">
-              <div class="history-languages">${sourceLang} → ${targetLang}</div>
-              <div class="history-timestamp">${timestamp}</div>
+              <div class="history-languages">${escapeHtml(sourceLang)} → ${escapeHtml(targetLang)}</div>
+              <div class="history-timestamp">${escapeHtml(timestamp)}</div>
             </div>
             <div class="history-original">${escapeHtml(entry.originaltext.substring(0, 100))}${entry.originaltext.length > 100 ? '...' : ''}</div>
             <div class="history-translated">${escapeHtml(entry.translatedtext.substring(0, 100))}${entry.translatedtext.length > 100 ? '...' : ''}</div>
@@ -1034,9 +1130,9 @@
 
     // Utility functions
     function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
+      return String(text == null ? '' : text).replace(/[&<>"']/g, function(c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
     }
 
     function showAlert(message, type) {
@@ -1059,10 +1155,146 @@
       showAlert('An error occurred: ' + error.toString(), 'error');
     }
 
+    // --- Glossary ---
+
+    function loadGlossary() {
+      google.script.run
+        .withSuccessHandler(renderGlossary)
+        .withFailureHandler(handleError)
+        .getGlossary();
+    }
+
+    function renderGlossary(result) {
+      const container = document.getElementById('glossary-list');
+
+      if (!result || !result.success) {
+        container.innerHTML = '<div class="empty-state">Could not load the glossary.</div>';
+        return;
+      }
+
+      if (!result.terms || result.terms.length === 0) {
+        container.innerHTML = '<div class="empty-state">No protected terms yet. Anything you add here survives translation unchanged.</div>';
+        return;
+      }
+
+      container.innerHTML = result.terms.map(function (term) {
+        return `
+          <div class="history-item">
+            <div class="history-header">
+              <span>${escapeHtml(term)}</span>
+              <button class="btn btn-warning" style="width: auto; padding: 2px 8px;"
+                onclick="removeGlossaryTerm(decodeURIComponent('${encodeURIComponent(term)}'))">Remove</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addGlossaryTerm() {
+      const input = document.getElementById('glossary-term');
+      const term = input.value.trim();
+
+      if (!term) {
+        showAlert('Enter a term first.', 'warning');
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(function (result) {
+          showAlert(result.message, result.success ? 'success' : 'warning');
+          input.value = '';
+          loadGlossary();
+        })
+        .withFailureHandler(handleError)
+        .addGlossaryTerm(term);
+    }
+
+    function removeGlossaryTerm(term) {
+      google.script.run
+        .withSuccessHandler(function (result) {
+          showAlert(result.message, result.success ? 'success' : 'warning');
+          loadGlossary();
+        })
+        .withFailureHandler(handleError)
+        .removeGlossaryTerm(term);
+    }
+
+    // --- Translation memory ---
+
+    function loadMemoryStats() {
+      const container = document.getElementById('memory-stats');
+      container.textContent = 'Loading memory statistics...';
+
+      google.script.run
+        .withSuccessHandler(function (result) {
+          if (!result || !result.success) {
+            container.textContent = 'Could not read the translation memory.';
+            return;
+          }
+          if (result.entries === 0) {
+            container.textContent = 'Nothing remembered yet.';
+            return;
+          }
+          const pairs = result.pairs.map(function (p) { return p.pair + ' (' + p.count + ')'; }).join(', ');
+          container.textContent = result.entries + ' remembered translation(s): ' + pairs;
+        })
+        .withFailureHandler(handleError)
+        .getTranslationMemoryStats();
+    }
+
+    function clearTranslationMemory() {
+      if (!confirm('Clear every remembered translation? Future runs will re-translate those strings.')) {
+        return;
+      }
+
+      google.script.run
+        .withSuccessHandler(function (result) {
+          showAlert(result.message, result.success ? 'success' : 'error');
+          loadMemoryStats();
+        })
+        .withFailureHandler(handleError)
+        .clearTranslationMemory();
+    }
+
+    // --- Preferences shared by the glossary and the memory ---
+
+    function loadTranslationPreferences() {
+      google.script.run
+        .withSuccessHandler(function (settings) {
+          if (!settings) return;
+          document.getElementById('use-glossary').checked = settings.useGlossary !== false;
+          document.getElementById('use-memory').checked = settings.useMemory !== false;
+        })
+        .withFailureHandler(handleError)
+        .getSettings();
+    }
+
+    function saveTranslationPreferences() {
+      google.script.run
+        .withSuccessHandler(function (settings) {
+          const payload = Object.assign({}, settings || {}, {
+            useGlossary: document.getElementById('use-glossary').checked,
+            useMemory: document.getElementById('use-memory').checked
+          });
+
+          google.script.run
+            .withSuccessHandler(function (result) {
+              showAlert(result.message, result.success ? 'success' : 'error');
+            })
+            .withFailureHandler(handleError)
+            .saveSettings(payload);
+        })
+        .withFailureHandler(handleError)
+        .getSettings();
+    }
+
     // Initialize the interface when page loads
     document.addEventListener('DOMContentLoaded', function() {
       loadSupportedLanguages();
       loadSelectionInfo();
+      loadGlossary();
+      loadMemoryStats();
+      loadTranslationPreferences();
     });
   </script>
 </body>
